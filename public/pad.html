@@ -6,8 +6,10 @@
 <title>Doc — Task Notes</title>
 <!--
   A document on its own, in a plain editor — modelled on Rustpad
-  (github.com/ekzhang/rustpad): a sidebar, a breadcrumb, and Monaco with
-  line numbers. Without the collaboration: there is one writer, and the
+  (github.com/ekzhang/rustpad): a sidebar, a breadcrumb, and Monaco. Prose
+  is set like a writing app (a reading font in a centred column, no line
+  numbers); code keeps the line numbers and the monospace font. Without the
+  collaboration: there is one writer, and the
   document is one of your Task Notes docs, saved on this Mac and nowhere
   else. /pad#<id> opens a doc; /pad on its own starts a new one, which only
   becomes a doc once you type something. The app's Doc tab is this page in
@@ -41,65 +43,80 @@
   :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  /* ---- sidebar ---- */
-  .side { flex-shrink: 0; width: 20rem; overflow-y: auto; background: var(--side);
-    border-right: 1px solid var(--line); padding: 1.1rem 1rem 2rem; }
-  .status { display: flex; align-items: center; gap: .6rem; font-style: italic; font-size: 15px; margin: 0 0 1.1rem; }
-  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
-  .status.saving i { background: var(--warn); }
-  .status.bad i { background: var(--bad); }
-  .row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 .6rem; }
-  h2 { font-size: 18px; font-weight: 600; margin: 0 0 .6rem; }
+  /* ---- sidebar ----
+     Small and soft: the way back, a search, one big button for a new note,
+     then pinned, recent and all your notes. Theme, shortcuts and the rest
+     fold away at the bottom. */
+  .side { flex-shrink: 0; width: 17.5rem; display: flex; flex-direction: column; overflow: hidden; background: var(--side);
+    border-right: 1px solid var(--line); padding: .55rem .55rem 0; font-size: 15px; }
+  .back { flex-shrink: 0; display: inline-flex; align-items: center; gap: .3rem; align-self: flex-start; margin: 0 0 .5rem;
+    padding: .2rem .5rem .2rem .3rem; border: 0; border-radius: 8px; background: none; color: var(--side-muted);
+    font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .back:hover { background: var(--btn); color: var(--side-text); }
+  .back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin: .7rem 0 .15rem; padding-left: .4rem; }
+  h2 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--side-muted); margin: 0 0 .4rem; }
   .row h2 { margin: 0; }
-  select, .field { width: 100%; font: inherit; font-size: 15px; color: inherit; background: var(--field);
-    border: 1px solid var(--field-line); border-radius: 6px; padding: .5rem .75rem; margin: 0 0 1.4rem; }
+  select, .field { width: 100%; font: inherit; font-size: 14.5px; color: inherit; background: var(--field);
+    border: 1px solid var(--field-line); border-radius: 9px; padding: .38rem .65rem; margin: 0 0 .9rem; }
   select { appearance: none; cursor: pointer;
     background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
     background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
   .btn { font: inherit; font-size: 14px; font-weight: 600; color: inherit; background: var(--btn);
-    border: 0; border-radius: 6px; padding: .45rem .8rem; cursor: pointer; }
+    border: 0; border-radius: 9px; padding: .32rem .7rem; cursor: pointer; }
   .btn:hover { background: var(--btn-hover); }
-  .filter { margin: 0 0 .2rem; font-size: 14px; padding: .4rem .65rem; }
+  .filter { flex-shrink: 0; margin: 0 0 .45rem; padding: .34rem .65rem .34rem 1.85rem;
+    background: var(--field) no-repeat .6rem 50% / 13px 13px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.6-3.6'/%3E%3C/svg%3E"); }
+  /* The one thing you come here to do, so it is the biggest thing here. */
+  .newnote { flex-shrink: 0; display: flex; align-items: center; gap: .45rem; width: 100%; margin: 0 0 .2rem;
+    padding: .48rem .7rem; border: 0; border-radius: 11px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 650;
+    color: var(--link); background: color-mix(in srgb, var(--link) 13%, var(--field)); }
+  .newnote:hover { background: color-mix(in srgb, var(--link) 20%, var(--field)); }
+  .newnote svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .newnote kbd { margin-left: auto; font: inherit; font-size: 11px; font-weight: 600; opacity: .6; }
+  /* Pinned, recent and the tree scroll together, as one list. */
+  .lists { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -.15rem .3rem; padding: 0 .15rem; }
   .docs, .docs ul { list-style: none; margin: 0; padding: 0; }
-  .docs { margin: .5rem 0 1.4rem; max-height: 46vh; overflow-y: auto; }
-  .docs a, .docs .frow { display: flex; align-items: center; gap: .3rem; width: 100%; padding: .3rem .5rem .3rem .3rem;
-    border-radius: 6px; color: var(--link); text-decoration: none; font: inherit; font-size: 15px; white-space: nowrap; overflow: hidden; }
+  .docs .sec { margin: .75rem 0 .2rem; padding-left: .4rem; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--side-muted); }
+  .docs .sec:first-child { margin-top: .5rem; }
+  .docs a, .docs .frow { display: flex; align-items: center; gap: .35rem; width: 100%; padding: .22rem .5rem .22rem .3rem;
+    border-radius: 9px; color: var(--side-text); text-decoration: none; font: inherit; font-size: 15px; white-space: nowrap; overflow: hidden; }
   .docs .dname, .docs .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .docs .dfold { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--side-muted); }
   .docs a:hover, .docs .frow:hover { background: var(--btn); }
-  .docs a[aria-current="page"] { background: var(--active); font-weight: 600; }
+  .docs a[aria-current="page"] { background: color-mix(in srgb, var(--link) 15%, transparent); color: var(--side-text); font-weight: 650; }
+  .docs a[aria-current="page"] .dic { stroke: var(--link); }
   .docs .pin { font-size: 11px; opacity: .7; flex-shrink: 0; }
-  .docs .none { color: var(--side-muted); font-size: 14px; padding: .35rem .6rem; }
-  .dic { width: 15px; height: 15px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.3; stroke-linejoin: round; }
+  .docs .none { color: var(--side-muted); font-size: 14.5px; padding: .35rem .5rem; line-height: 1.45; }
+  .dic { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.4; stroke-linejoin: round; }
 
-  /* Folders, the way VS Code's explorer has them: every row keeps room for a
-     chevron so the icons line up, the chevron turns, the folder opens, and
+  /* Folders: one soft, rounded folder in the theme's own accent, no arrow.
+     The folder itself shows whether it is open — its front tips back — and
      what is inside slides out under an indent guide. Collapsing is the same
      in reverse. The list is only repainted when what is in it changes, so a
      click just flips a class and the transition runs on the rows already
      there. */
-  .twist { width: 16px; height: 16px; flex-shrink: 0; display: grid; place-items: center; }
-  .chev { width: 16px; height: 16px; fill: none; stroke: var(--side-muted); stroke-width: 1.6;
-    stroke-linecap: round; stroke-linejoin: round; transition: transform 170ms cubic-bezier(.2, .7, .3, 1); }
-  .folder.open > .frow .chev { transform: rotate(90deg); }
-  .fic { width: 17px; height: 17px; flex-shrink: 0; overflow: visible; color: var(--folder); fill: currentColor; }
-  .fic .back { opacity: .55; }
-  .fic .flap { transform-box: fill-box; transform-origin: 30% 100%;
+  .fic { width: 19px; height: 19px; flex-shrink: 0; overflow: visible; color: var(--link); fill: currentColor; }
+  .fic .back { opacity: .36; }
+  .fic .flap { opacity: .78; transform-box: fill-box; transform-origin: 30% 100%;
     transition: transform 210ms cubic-bezier(.2, .7, .3, 1), opacity 210ms; }
-  .folder.open > .frow .fic .flap { transform: skewX(-20deg) scaleY(.76); opacity: .92; }
+  .folder.open > .frow .fic .flap { transform: skewX(-18deg) scaleY(.78); opacity: .9; }
   .docs .frow { color: var(--side-text); background: none; border: 0; cursor: pointer; text-align: left; }
-  .frow .fcount { flex-shrink: 0; font-size: 12px; color: var(--side-muted); font-variant-numeric: tabular-nums; padding-left: .3rem; }
+  .frow .fcount { flex-shrink: 0; font-size: 13px; color: var(--side-muted); font-variant-numeric: tabular-nums; padding-left: .3rem; }
   .kids { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 210ms cubic-bezier(.2, .7, .3, 1); }
   .folder.open > .kids { grid-template-rows: 1fr; }
-  .kids > ul { min-height: 0; overflow: hidden; margin-left: calc(.3rem + 7.5px); padding-left: 7.5px;
+  .kids > ul { min-height: 0; overflow: hidden; margin-left: calc(.3rem + 8px); padding-left: 7px;
     border-left: 1px solid var(--line); opacity: 0; transform: translateY(-4px);
     transition: opacity 170ms ease, transform 210ms cubic-bezier(.2, .7, .3, 1); }
   .folder.open > .kids > ul { opacity: 1; transform: none; }
   .docs:hover .kids > ul { border-left-color: var(--btn-hover); }
-  .kids .empty { color: var(--side-muted); font-size: 13px; font-style: italic; padding: .2rem .5rem .35rem 1.5rem; }
+  .kids .empty { color: var(--side-muted); font-size: 14px; font-style: italic; padding: .2rem .5rem .35rem 1.5rem; }
   /* However deep it goes, a long name ends in … rather than pushing the
      count off the side. */
   .docs li { min-width: 0; }
-  .fedit { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--side-text); background: var(--field);
+  .fedit { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--side-text); background: var(--field);
     border: 1px solid var(--link); border-radius: 4px; padding: 0 .3rem; outline: none; }
   /* Dragging a doc onto a folder files it; onto the list itself, takes it out. */
   .docs a.dragging, .docs .frow.dragging { opacity: .45; }
@@ -107,11 +124,11 @@
   .folder.drop { background: color-mix(in srgb, var(--link) 11%, transparent); border-radius: 6px; }
   .docs.drop-root { background: color-mix(in srgb, var(--link) 7%, transparent); border-radius: 6px; }
   .docs.dragging-filed::after { content: 'Drop here for the top level'; display: block; margin-top: .3rem; padding: .45rem .6rem;
-    font-size: 13px; color: var(--side-muted); border: 1px dashed var(--field-line); border-radius: 6px; text-align: center; }
+    font-size: 14px; color: var(--side-muted); border: 1px dashed var(--field-line); border-radius: 6px; text-align: center; }
   .docs a.landed { animation: landed 1s ease-out; }
   @keyframes landed { from { background: color-mix(in srgb, var(--link) 24%, transparent); } }
   @media (prefers-reduced-motion: reduce) {
-    .chev, .fic .flap, .kids, .kids > ul { transition: none; }
+    .fic .flap, .kids, .kids > ul { transition: none; }
     .docs a.landed { animation: none; }
   }
   .acts { display: flex; align-items: center; gap: .15rem; }
@@ -119,35 +136,71 @@
     background: none; color: var(--side-muted); cursor: pointer; }
   .iconbtn:hover { background: var(--btn); color: var(--side-text); }
   .iconbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .about p { margin: 0 0 .8rem; font-size: 15px; color: var(--side-text); }
+  .row .iconbtn { width: 24px; height: 24px; border-radius: 7px; }
+  .row .iconbtn svg { width: 16px; height: 16px; }
+  /* Settings, shortcuts and about: folded under the list, open on a click. */
+  .more { flex-shrink: 0; margin: 0 -.6rem; padding: .35rem .6rem; border-top: 1px solid var(--line); font-size: 14.5px; }
+  .more > summary { display: flex; align-items: center; gap: .45rem; padding: .32rem .35rem; border-radius: 6px;
+    color: var(--side-muted); cursor: pointer; list-style: none; user-select: none; }
+  .more > summary::-webkit-details-marker { display: none; }
+  .more > summary:hover { background: var(--btn); color: var(--side-text); }
+  .more > summary svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .more[open] > summary { color: var(--side-text); }
+  .more .in { max-height: 52vh; overflow-y: auto; padding: .7rem .35rem .4rem; }
+  .more .in h2 { margin-top: .2rem; }
+  .about p { margin: 0 0 .7rem; font-size: 14.5px; color: var(--side-text); }
   .about a, .linkbtn { color: var(--link); }
-  .linkbtn { font: inherit; font-size: 15px; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  .keys { display: grid; grid-template-columns: auto 1fr; gap: .25rem .8rem; margin: 0 0 .8rem; font-size: 14px; }
-  .keys dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--side-text);
+  .linkbtn { font: inherit; font-size: 14.5px; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: .25rem .8rem; margin: 0 0 1rem; font-size: 14.5px; }
+  .keys dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; color: var(--side-text);
     background: var(--btn); border-radius: 4px; padding: 0 .35rem; justify-self: start; }
   .keys dd { margin: 0; color: var(--side-muted); }
 
   /* ---- editor ---- */
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--main); }
   .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: .35rem; padding: .3rem .6rem .25rem .5rem; }
-  .crumb { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: 14px; color: var(--crumb); }
-  .crumb .sep { opacity: .7; }
-  .title { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 4px;
-    padding: 1px 4px; min-width: 4ch; max-width: 60ch; }
-  .title:hover { border-color: var(--line); }
-  .title:focus { border-color: var(--link); outline: none; color: var(--side-text); }
+  .crumb { display: flex; align-items: center; gap: .4rem; min-width: 0; font-size: 14.5px; color: var(--crumb); padding-left: .2rem; }
+  .crumb .sep { opacity: .6; }
+  /* Nothing after "doc" when the doc is in no folder, so no dangling › */
+  .crumb .sep:has(+ [hidden]) { display: none; }
+  #crumbFolder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Prose — markdown and plain text — is set the way a writing app sets it:
+     a reading font, in a column of a comfortable measure, with the doc's name
+     large above it. Code keeps the full width and the line numbers. */
+  :root { --col: 40rem; --writing: "SF Pro Rounded", ui-rounded, "Avenir Next", Nunito, -apple-system, BlinkMacSystemFont, sans-serif; }
+  .head { flex-shrink: 0; width: min(100% - 3rem, var(--col)); margin: 0 auto; padding: 1.1rem 0 .35rem; }
+  .title { display: block; width: 100%; font: 650 28px/1.25 var(--writing); letter-spacing: -.005em; color: var(--side-text);
+    background: none; border: 0; padding: 0; margin: 0; outline: none; text-overflow: ellipsis; }
+  .title::placeholder { color: var(--side-muted); opacity: .55; }
+  body:not(.prose) .head { width: auto; margin: 0; padding: .8rem 1rem .35rem 1.55rem; }
+  body:not(.prose) .title { font-size: 22px; }
   .spring { flex: 1; }
   .tool { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 .45rem; border-radius: 6px;
-    border: 1px solid transparent; background: none; color: var(--crumb); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+    border: 1px solid transparent; background: none; color: var(--crumb); cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; }
   .tool:hover { background: var(--btn); color: var(--side-text); }
   .tool[aria-pressed="true"] { background: var(--active); color: var(--link); }
   .tool svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .size { font-size: 12px; color: var(--crumb); min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; }
-  .editwrap { flex: 1; min-height: 0; display: flex; }
+  .size { font-size: 13.5px; color: var(--crumb); min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; }
+  .editwrap { flex: 1; min-height: 0; display: flex; justify-content: center; }
   #editor { flex: 1; min-height: 0; min-width: 0; }
-  .statusbar { flex-shrink: 0; display: flex; gap: 1.2rem; align-items: center; height: 24px; padding: 0 .8rem;
-    font-size: 12px; color: var(--crumb); border-top: 1px solid var(--line); background: var(--side); font-variant-numeric: tabular-nums; }
+  body.prose .editwrap { padding: 0 1.5rem; cursor: text; }
+  body.prose #editor { flex: 0 1 var(--col); }
+  .statusbar { flex-shrink: 0; display: flex; gap: 1.1rem; align-items: center; height: 30px; padding: 0 .8rem 0 1rem;
+    font-size: 13.5px; color: var(--crumb); border-top: 1px solid var(--line); background: var(--main); font-variant-numeric: tabular-nums; }
   .statusbar .grow { flex: 1; }
+  .status { display: inline-flex; align-items: center; gap: .45rem; margin: 0; }
+  .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+  .status.saving i { background: var(--warn); }
+  .status.bad i { background: var(--bad); }
+  .status.bad { color: var(--bad); }
+  /* Line and column are for code. */
+  body.prose #sbPos { display: none; }
+  /* The language, as VS Code's status bar has it: click it to change it. */
+  .sbsel { width: auto; height: 22px; margin: 0; padding: 0 1.15rem 0 .4rem; font-size: 13.5px; color: inherit;
+    border: 0; border-radius: 4px; background-color: transparent;
+    background-position: calc(100% - 10px) 55%, calc(100% - 6px) 55%; background-size: 4px 4px; }
+  .sbsel:hover { background-color: var(--btn); color: var(--side-text); }
   .conflict { flex-shrink: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 0 1rem .4rem;
     padding: .5rem .75rem; border-radius: 6px; font-size: 14px; background: #fffaf0; color: #7b341e; border: 1px solid #fbd38d; }
   html[data-mode="dark"] .conflict { background: #3a2a14; color: #fbd38d; border-color: #7b5a1e; }
@@ -160,7 +213,7 @@
      wide screen. */
   body.noside .side { display: none; }
   body.fs .side, body.fs .bar { display: none; }
-  body.fs .editwrap { width: min(100%, 980px); margin: 0 auto; padding-top: 1.2rem; }
+  body.fs:not(.prose) .editwrap { width: min(100%, 980px); margin: 0 auto; padding-top: 1.2rem; }
   body.fs .toolbar { width: min(100%, 980px); margin: 0 auto; }
   /* Full screen hides the sidebar outright, so its button would claim a state
      it cannot change. */
@@ -177,7 +230,7 @@
     background: var(--field); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
   .menu[hidden] { display: none; }
   .menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 1rem;
-    font: inherit; font-size: 14px; color: var(--side-text); background: none; border: 0; border-radius: 5px;
+    font: inherit; font-size: 15px; color: var(--side-text); background: none; border: 0; border-radius: 5px;
     padding: .38rem .6rem; cursor: pointer; text-align: left; }
   .menu button:hover, .menu button:focus-visible { background: var(--link); color: var(--on-accent); outline: none; }
   .menu button kbd { font: inherit; font-size: 12px; opacity: .65; }
@@ -192,29 +245,41 @@
 <body>
 <div class="bar" id="bar">Task Notes</div>
 <div class="shell">
-  <aside class="side" id="side" aria-label="Doc settings">
-    <p class="status" id="status" role="status"><i aria-hidden="true"></i><span id="statusText">Loading…</span></p>
+  <aside class="side" id="side" aria-label="Notes">
+    <a class="back" id="backBtn" href="/" title="Back to Task Notes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>Task Notes</a>
+    <input class="field filter" id="filter" type="search" placeholder="Search notes…" aria-label="Search notes" autocomplete="off" />
+    <button class="newnote" id="newDoc" type="button" title="Start a new note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New note</button>
+    <div class="lists" id="lists">
+      <ul class="docs quick" id="quick" aria-label="Pinned and recent notes"></ul>
+      <div class="row" id="allHead">
+        <h2 id="docsLabel">All notes</h2>
+        <div class="acts">
+          <button class="iconbtn" id="newFolder" type="button" title="New folder" aria-label="New folder">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></svg>
+          </button>
+          <button class="iconbtn" id="collapseAll" type="button" title="Collapse all folders" aria-label="Collapse all folders">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 12h7"/></svg>
+          </button>
+        </div>
+      </div>
+      <ul class="docs" id="docs" aria-labelledby="docsLabel"></ul>
+    </div>
 
+    <details class="more">
+    <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings &amp; shortcuts</summary>
+    <div class="in">
     <h2><label for="theme">Theme</label></h2>
     <select id="theme"></select>
 
-    <h2><label for="lang">Language</label></h2>
-    <select id="lang"></select>
-
-    <div class="row">
-      <h2 id="docsLabel">Docs</h2>
-      <div class="acts">
-        <button class="iconbtn" id="newFolder" type="button" title="New folder" aria-label="New folder">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></svg>
-        </button>
-        <button class="iconbtn" id="collapseAll" type="button" title="Collapse all folders" aria-label="Collapse all folders">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 12h7"/></svg>
-        </button>
-        <button class="btn" id="newDoc" title="Start a new doc">+ New</button>
-      </div>
-    </div>
-    <input class="field filter" id="filter" type="search" placeholder="Filter…" aria-label="Filter docs" autocomplete="off" />
-    <ul class="docs" id="docs" aria-labelledby="docsLabel"></ul>
+    <h2><label for="writeFont">Writing font</label></h2>
+    <select id="writeFont">
+      <option value="soft">Soft — rounded</option>
+      <option value="serif">Serif — New York</option>
+      <option value="sans">Sans — the system font</option>
+      <option value="mono">Mono — like code</option>
+    </select>
 
     <h2>Shortcuts</h2>
     <dl class="keys">
@@ -236,6 +301,8 @@
       <p class="web-only">The same docs are in the app, under <a href="/" id="openApp">Doc</a>.</p>
       <p class="app-only"><button class="linkbtn" id="openBrowser" type="button">Open this doc in your browser ↗</button></p>
     </div>
+    </div>
+    </details>
   </aside>
 
   <main class="main">
@@ -245,8 +312,7 @@
       </button>
       <nav class="crumb" aria-label="Location">
         <span>doc</span><span class="sep" aria-hidden="true">›</span>
-        <span id="crumbFolder" hidden></span><span class="sep" id="crumbFolderSep" aria-hidden="true" hidden>›</span>
-        <input class="title" id="title" aria-label="Doc title" spellcheck="false" />
+        <span id="crumbFolder" hidden></span>
       </nav>
       <span class="spring"></span>
       <button class="tool" id="smaller" type="button" aria-keyshortcuts="Meta+Minus" title="Smaller text (⌘−)" aria-label="Smaller text">A−</button>
@@ -261,10 +327,13 @@
       <button class="btn" id="keepMine">Keep mine</button>
       <button class="btn" id="takeTheirs">Use the other version</button>
     </div>
-    <div class="editwrap"><div id="editor" aria-label="Doc text"></div></div>
+    <div class="head"><input class="title" id="title" aria-label="Doc title" placeholder="Untitled" spellcheck="false" /></div>
+    <div class="editwrap" id="editwrap"><div id="editor" aria-label="Doc text"></div></div>
     <footer class="statusbar" aria-label="Doc status">
-      <span id="sbPos">Ln 1, Col 1</span><span id="sbWords">0 words</span><span class="grow"></span>
-      <span id="sbLang">markdown</span><span id="sbSaved"></span>
+      <span class="status" id="status" role="status"><i aria-hidden="true"></i><span id="statusText">Loading…</span></span>
+      <span class="grow"></span>
+      <span id="sbWords">0 words</span><span id="sbPos">Ln 1, Col 1</span>
+      <select class="sbsel" id="lang" aria-label="Language" title="Language — how this doc is coloured"></select>
     </footer>
   </main>
 </div>
@@ -314,8 +383,6 @@
   function status(text, kind) {
     $('statusText').textContent = text;
     $('status').className = 'status' + (kind ? ' ' + kind : '');
-    // The status bar says it too, for when the sidebar is hidden.
-    $('sbSaved').textContent = text;
   }
   async function api(method, path, body) {
     const r = await fetch(path, {
@@ -411,16 +478,17 @@
 
   // ---------------------------------------------------------------- title
   function paintTitle() {
-    const t = doc ? doc.title : 'New doc';
+    // A new doc shows the placeholder until it has a name.
+    const t = doc ? doc.title : '';
     if (document.activeElement !== $('title')) $('title').value = t;
-    $('title').style.width = Math.max(6, Math.min(60, t.length + 1)) + 'ch';
-    document.title = t + ' — Task Notes';
+    document.title = (t || 'New doc') + ' — Task Notes';
     const f = doc ? doc.folder : newDocFolder;
     $('crumbFolder').textContent = (f || '').split('/').join(' › ');
-    $('crumbFolder').hidden = $('crumbFolderSep').hidden = !f;
+    $('crumbFolder').hidden = !f;
   }
   $('title').onkeydown = (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); }
+    // Enter goes on into the text, as it would after a heading.
+    if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); if (editor) editor.focus(); }
     if (e.key === 'Escape') { $('title').value = doc ? doc.title : ''; $('title').blur(); }
   };
   $('title').onblur = async () => {
@@ -434,10 +502,47 @@
   };
 
   // ------------------------------------------------------------- language
+  // Prose — markdown and plain text — is set for writing: a reading font in
+  // a column, no line numbers, no line and column. Code keeps what code needs.
+  const PROSE = new Set(['markdown', 'plaintext']);
+  const FONTS = {
+    soft: '"SF Pro Rounded", ui-rounded, "Avenir Next", Nunito, -apple-system, BlinkMacSystemFont, sans-serif',
+    serif: '"New York", ui-serif, "Iowan Old Style", Charter, Georgia, serif',
+    sans: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Helvetica, Arial, sans-serif',
+    mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace',
+  };
+  let writeFont = FONTS[store.get('pad.writeFont')] ? store.get('pad.writeFont') : 'soft';
+  $('writeFont').value = writeFont;
+  const isProse = () => PROSE.has($('lang').value);
+  // The editor options that differ between prose and code.
+  function modeOptions() {
+    const prose = isProse();
+    return {
+      fontFamily: prose ? FONTS[writeFont] : FONTS.mono,
+      fontSize, lineHeight: Math.round(fontSize * (prose ? 1.65 : 1.6)),
+      lineNumbers: prose ? 'off' : 'on', lineNumbersMinChars: prose ? 0 : 3,
+      folding: !prose, lineDecorationsWidth: prose ? 0 : 10,
+      renderLineHighlight: prose ? 'none' : 'line',
+      guides: { indentation: !prose },
+      matchBrackets: prose ? 'never' : 'always',
+    };
+  }
+  function paintLang() {
+    const prose = isProse();
+    document.body.classList.toggle('prose', prose);
+    document.documentElement.style.setProperty('--writing', prose && writeFont !== 'mono' ? FONTS[writeFont] : FONTS.sans);
+    if (editor) editor.updateOptions(modeOptions());
+  }
+  $('writeFont').onchange = () => {
+    writeFont = $('writeFont').value;
+    store.set('pad.writeFont', writeFont);
+    paintLang();
+  };
+  paintLang();
   $('lang').onchange = async () => {
     const lang = $('lang').value;
     if (editor) monaco.editor.setModelLanguage(editor.getModel(), lang);
-    $('sbLang').textContent = $('lang').selectedOptions[0].textContent;
+    paintLang();
     if (!doc) store.set('pad.lang', lang);
     if (doc) {
       const r = await api('PUT', '/api/documents/' + doc.id, { language: lang });
@@ -501,16 +606,17 @@
   const total = (n) => n.docs.length + [...n.kids.values()].reduce((s, k) => s + total(k), 0);
   const sortedKids = (n) => [...n.kids.values()].sort((a, b) => a.name.localeCompare(b.name));
 
-  const CHEV = '<span class="twist" aria-hidden="true"><svg class="chev" viewBox="0 0 16 16"><path d="M6 3.8 10.2 8 6 12.2"/></svg></span>';
+  // A soft folder: rounded all round, a little tab, the front a shade
+  // stronger than the back. Painted in the theme's accent.
   const FOLDER_IC = '<svg class="fic" viewBox="0 0 16 16" aria-hidden="true">'
-    + '<path class="back" d="M1.5 3.6c0-.6.4-1 1-1h3.4l1.6 1.6h6c.6 0 1 .4 1 1v8c0 .6-.4 1-1 1h-11c-.6 0-1-.4-1-1z"/>'
-    + '<path class="flap" d="M1.5 6.6c0-.6.4-1 1-1h11c.6 0 1 .4 1 1v6.6c0 .6-.4 1-1 1h-11c-.6 0-1-.4-1-1z"/></svg>';
+    + '<path class="back" d="M1.75 4.25A1.75 1.75 0 0 1 3.5 2.5h2.4c.46 0 .9.18 1.24.5l.86.86h4.5a1.75 1.75 0 0 1 1.75 1.75v6.14a1.75 1.75 0 0 1-1.75 1.75h-9a1.75 1.75 0 0 1-1.75-1.75z"/>'
+    + '<path class="flap" d="M1.75 7.1c0-.83.67-1.5 1.5-1.5h9.5c.83 0 1.5.67 1.5 1.5v4.65a1.75 1.75 0 0 1-1.75 1.75h-9a1.75 1.75 0 0 1-1.75-1.75z"/></svg>';
   const DOC_IC = '<svg class="dic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h5.3l3 3v9.4H4z"/><path d="M9.2 1.8v3.1h3.1"/></svg>';
 
   function docRow(d, here) {
     return '<li><a href="#' + encodeURIComponent(d.id) + '" data-id="' + esc(d.id) + '" draggable="true"'
       + (d.id === here ? ' aria-current="page"' : '') + ' aria-haspopup="menu">'
-      + '<span class="twist" aria-hidden="true"></span>' + DOC_IC
+      + DOC_IC
       + '<span class="dname">' + esc(d.title || 'Untitled') + '</span>'
       + (d.pinned ? '<span class="pin" aria-label="Pinned">📌</span>' : '') + '</a></li>';
   }
@@ -518,7 +624,7 @@
     return '<li class="folder' + (open ? ' open' : '') + '" data-folder="' + esc(n.path) + '">'
       + '<button type="button" class="frow' + (selMarked && n.path === selFolder ? ' sel' : '') + '" draggable="true"'
       + ' aria-expanded="' + open + '" title="' + esc(pretty(n.path)) + '">'
-      + CHEV + FOLDER_IC + '<span class="fname">' + esc(n.name) + '</span>'
+      + FOLDER_IC + '<span class="fname">' + esc(n.name) + '</span>'
       + '<span class="fcount" aria-label="' + count + (count === 1 ? ' doc' : ' docs') + '">' + count + '</span></button>'
       + '<div class="kids"' + (open ? '' : ' inert') + '><ul>'
       + (inner || '<li class="empty">Empty — drag a doc here</li>')
@@ -536,11 +642,28 @@
     if (q && !all && !inner) return '';
     return folderRow(n, inner, total(n), !!q || openFolders.has(n.path));
   }
+  // Above the tree: what you pinned, and the few you touched last — the notes
+  // you are most likely to want, without opening a folder. Searching shows
+  // only the matches, so these step aside while you type.
+  const RECENT = 5;
+  function paintQuick(q, here) {
+    const row = (d) => '<li><a href="#' + encodeURIComponent(d.id) + '" data-id="' + esc(d.id) + '" draggable="false"'
+      + (d.id === here ? ' aria-current="page"' : '') + ' aria-haspopup="menu">' + DOC_IC
+      + '<span class="dname">' + esc(d.title || 'Untitled') + '</span>'
+      + (d.folder ? '<span class="dfold">' + esc(baseName(d.folder)) + '</span>' : '') + '</a></li>';
+    const sec = (label, list) => (list.length ? '<li class="sec" role="presentation">' + label + '</li>' + list.map(row).join('') : '');
+    const pinned = allDocs.filter((d) => d.pinned);
+    // allDocs is newest first already. With only a handful of notes the tree
+    // below shows them all anyway, so Recent would only repeat it.
+    const recent = allDocs.length > RECENT + 1 ? allDocs.filter((d) => !d.pinned).slice(0, RECENT) : [];
+    $('quick').innerHTML = q ? '' : sec('Pinned', pinned) + sec('Recent', recent);
+    $('docsLabel').textContent = q ? 'Matches' : 'All notes';
+  }
   function paintList() {
     if (folderEditing) return;
     const q = $('filter').value.trim().toLowerCase();
-    $('filter').hidden = allDocs.length < 8;
     const here = doc && doc.id;
+    paintQuick(q, here);
     // Moving between docs changes only which one is current: no rebuild, so
     // a folder mid-way through opening keeps opening.
     const sig = JSON.stringify([q, allFolders, allDocs.map((d) => [d.id, d.title, d.folder, d.pinned])]);
@@ -552,7 +675,7 @@
     }
     listSig = sig;
     $('docs').innerHTML = paintNode(buildTree(), q, here, false)
-      || '<li class="none">' + (q ? 'No doc matches.' : 'No docs yet.') + '</li>';
+      || '<li class="none">' + (q ? 'Nothing matches that.' : 'No notes yet — press New note and jot something down ✎') + '</li>';
   }
   const folderEl = (f) => [...$('docs').querySelectorAll('li.folder')].find((li) => li.dataset.folder === f);
   const rowOf = (li) => li.querySelector(':scope > .frow');
@@ -622,7 +745,7 @@
     input.setAttribute('aria-label', from ? 'New name for ' + baseName(from) : 'Name of the new folder');
     const row = document.createElement('div');
     row.className = 'frow';
-    row.innerHTML = CHEV + FOLDER_IC;
+    row.innerHTML = FOLDER_IC;
     row.appendChild(input);
     if (from) {
       const li = folderEl(from);
@@ -849,7 +972,7 @@
     setSel(doc.folder, false);
     const lang = doc.language || 'markdown';
     $('lang').value = LANGS.some(([v]) => v === lang) ? lang : 'plaintext';
-    $('sbLang').textContent = $('lang').selectedOptions[0].textContent;
+    paintLang();
     applying = true;
     editor.setValue(doc.content || '');
     monaco.editor.setModelLanguage(editor.getModel(), $('lang').value);
@@ -865,7 +988,7 @@
     doc = null; dirty = false; titleTouched = false;
     applying = true; editor.setValue(''); applying = false;
     $('lang').value = store.get('pad.lang') || 'markdown';
-    $('sbLang').textContent = $('lang').selectedOptions[0].textContent;
+    paintLang();
     monaco.editor.setModelLanguage(editor.getModel(), $('lang').value);
     history.replaceState(null, '', location.pathname + location.search);
     paintTitle(); paintCounts();
@@ -1011,6 +1134,30 @@
   window.addEventListener('blur', () => closeMenu(false));
   window.addEventListener('resize', () => closeMenu(false));
   $('docs').addEventListener('scroll', () => closeMenu(false));
+  $('lists').addEventListener('scroll', () => closeMenu(false));
+  // A pinned or recent row is the same doc as in the tree, with the same menu.
+  $('quick').addEventListener('contextmenu', (e) => {
+    const a = e.target.closest('a[data-id]'); if (!a) return;
+    const d = allDocs.find((x) => x.id === a.dataset.id); if (!d) return;
+    e.preventDefault();
+    openMenu(menuItems(d), e.clientX, e.clientY, a);
+  });
+  $('quick').addEventListener('keydown', (e) => {
+    const a = e.target.closest('a[data-id]');
+    if (!a || !menuKey(e)) return;
+    e.preventDefault();
+    const r = a.getBoundingClientRect();
+    openMenu(menuItems(allDocs.find((x) => x.id === a.dataset.id)), r.left + 12, r.bottom, a);
+  });
+
+  // ‹ Task Notes: inside the app, ask it to go back to the board; on its own
+  // in a browser, it is just a link to the app.
+  $('backBtn').onclick = (e) => {
+    if (!EMBED) return;
+    e.preventDefault();
+    if (dirty) { clearTimeout(timer); save(); }
+    tell('tn:leave');
+  };
 
   // The things the menu does.
   let toastUndo = null, toastTimer = null;
@@ -1081,14 +1228,14 @@
   $('sideBtn').onclick = toggleSide;
   setSide(store.get('pad.side') !== '0');
 
-  const SIZES = { min: 11, max: 28, def: 15 };
+  const SIZES = { min: 11, max: 28, def: 17 };
   let fontSize = Math.min(SIZES.max, Math.max(SIZES.min, parseInt(store.get('pad.font') || SIZES.def, 10) || SIZES.def));
   function setSize(n) {
     fontSize = Math.min(SIZES.max, Math.max(SIZES.min, n));
     store.set('pad.font', String(fontSize));
     $('size').textContent = fontSize;
     $('size').setAttribute('aria-label', 'Text size ' + fontSize);
-    if (editor) editor.updateOptions({ fontSize, lineHeight: Math.round(fontSize * 1.6) });
+    if (editor) editor.updateOptions(modeOptions());
   }
   $('smaller').onclick = () => setSize(fontSize - 1);
   $('bigger').onclick = () => setSize(fontSize + 1);
@@ -1143,6 +1290,19 @@
     $('sbPos').textContent = 'Ln ' + p.lineNumber + ', Col ' + p.column + picked;
   }
 
+  // In prose the column is narrower than the window: scrolling or clicking
+  // in the margins either side still reaches the text.
+  const wrapEl = $('editwrap');
+  wrapEl.addEventListener('wheel', (e) => {
+    if (!editor || e.target !== wrapEl) return;
+    editor.setScrollTop(editor.getScrollTop() + e.deltaY);
+  }, { passive: true });
+  wrapEl.addEventListener('mousedown', (e) => {
+    if (!editor || e.target !== wrapEl) return;
+    e.preventDefault();
+    editor.focus();
+  });
+
   // Coming back to the tab: pick up edits made in the app meanwhile, unless
   // there are unsaved ones here (the conflict banner handles that case).
   document.addEventListener('visibilitychange', async () => {
@@ -1188,11 +1348,21 @@
     }));
     // Every app theme as an editor theme, syntax colours included.
     TNThemes.THEMES.forEach((t) => monaco.editor.defineTheme('tn-' + t.id, TNThemes.monacoTheme(t)));
-    editor = monaco.editor.create($('editor'), {
+    editor = monaco.editor.create($('editor'), Object.assign({
       value: '', language: 'markdown', theme: 'tn-' + current().id,
       automaticLayout: true, minimap: { enabled: false }, wordWrap: 'on',
-      fontSize, lineHeight: Math.round(fontSize * 1.6), renderLineHighlight: 'line', scrollBeyondLastLine: false,
-      padding: { top: 6 }, tabSize: 2, unicodeHighlight: { ambiguousCharacters: false },
+      // Wrapping measured by the browser, so a proportional font wraps where
+      // the words really end.
+      wrappingStrategy: 'advanced',
+      scrollBeyondLastLine: false, padding: { top: 4, bottom: 96 }, tabSize: 2,
+      unicodeHighlight: { ambiguousCharacters: false },
+      placeholder: 'Jot anything down…',
+      // A page rather than a code view: no ruler down the right-hand side, a
+      // thin scrollbar that keeps out of the way, a caret that glides.
+      glyphMargin: false, overviewRulerLanes: 0, overviewRulerBorder: false, hideCursorInOverviewRuler: true,
+      scrollbar: { verticalScrollbarSize: 9, horizontalScrollbarSize: 9, useShadows: false },
+      cursorBlinking: 'smooth', cursorSmoothCaretAnimation: 'on', cursorWidth: 2, smoothScrolling: true,
+      stickyScroll: { enabled: false },
       // This is for writing, not coding: no completion popup offering back
       // words you have already typed, on every line.
       quickSuggestions: false, suggestOnTriggerCharacters: false, wordBasedSuggestions: 'off',
@@ -1203,7 +1373,7 @@
       // theme can calm, and were the loudest thing on a light page.
       bracketPairColorization: { enabled: false },
       accessibilitySupport: 'auto',
-    });
+    }, modeOptions()));
     editor.onDidChangeModelContent(() => {
       if (!applying) schedule();
       clearTimeout(countTimer); countTimer = setTimeout(paintCounts, 250);

@@ -177,6 +177,9 @@ ipcMain.on('theme:set', (_e, mode, bg) => {
 // this document — 4321 could be a different copy with different data — and
 // otherwise the pad opens here, on this window's address.
 const WEB_PORT = 4321;
+// The app window's own port, fixed so the page's origin — and with it every
+// preference kept in localStorage — is the same from one launch to the next.
+const APP_PORT = 47321;
 ipcMain.handle('web:base', (_e, id) => new Promise((resolve) => {
   const own = `http://127.0.0.1:${appPort}`;
   if (appPort === WEB_PORT) return resolve(`http://localhost:${WEB_PORT}`);
@@ -463,8 +466,12 @@ app.whenReady().then(async () => {
   sync.init(process.env.TASKNOTES_DATA);
   await sync.pullFirst(8000);
 
-  // Listen on a random free port bound to localhost only.
-  const listener = server.listen(0, '127.0.0.1', () => {
+  // Listen on localhost only, and on the same port every launch when it is
+  // free. The page keeps its own preferences — theme, text size, writing
+  // font, which folders are open — in localStorage, which is kept per origin,
+  // port included: a new random port each launch quietly forgot all of them.
+  // A random free port is still the fallback when this one is taken.
+  const listener = server.listen(APP_PORT, '127.0.0.1', () => {
     appPort = listener.address().port;
     // The port was only ever in memory, so nothing outside the app could find
     // it — including the MCP server. It is written next to the data and
@@ -474,6 +481,14 @@ app.whenReady().then(async () => {
     createTray();
     clearInterval(syncTimer);
     syncTimer = setInterval(() => { if (!quitting) sync.syncNow('timer'); }, SYNC_EVERY_MS);
+  });
+  // listen() may be called again after it failed; the callback above still
+  // runs once, when the fallback port is up. (A stand-in server in the tests
+  // has no events, and never fails to listen.)
+  if (typeof listener.once === 'function') listener.once('error', (e) => {
+    if (e.code !== 'EADDRINUSE') throw e;
+    console.warn('Port ' + APP_PORT + ' is taken; using a random one (preferences will not carry over this time).');
+    listener.listen(0, '127.0.0.1');
   });
 
   app.on('activate', () => {

@@ -95,6 +95,42 @@
       editor: { bg: '#002b36', fg: '#93a1a1', lineNo: '#60757c', lineNoActive: '#93a1a1', lineHl: '#073642', selection: '#094352', cursor: '#839496' },
       syntax: { comment: '#6c8288', keyword: '#859900', string: '#2aa198', number: '#d33682', type: '#b58900', tag: '#268bd2', attr: '#b58900', variable: '#268bd2', heading: '#cb4b16' },
     },
+    // ----------------------------------------------------------------- cozy
+    // Soft, warm pastels. A pastel is too pale to read as a link on its own
+    // ground, so each accent is its anchor deepened just enough for 3:1 on
+    // the sidebar, and buttons carry a deep ink rather than white.
+    {
+      id: 'strawberry-milk', name: 'Strawberry Milk', group: 'Cozy', mode: 'light', base: 'vs',
+      ui: { bg: '#fff6f7', panel: '#fffafb', panel2: '#fbe9ee', panel3: '#fffcfc', line: '#f3dae2', line2: '#e8c5d1',
+        text: '#5e4452', muted: '#82606f', accent: '#ce6589', onAccent: '#2b1420', danger: '#c4475a', done: '#72ae89' },
+      side: '#fce8ee',
+      editor: { bg: '#fff6f7', fg: '#5e4452', lineNo: '#af8898', lineNoActive: '#5e4452', lineHl: '#fdeef2', selection: '#f7d2de', cursor: '#ce6589' },
+      syntax: { comment: '#a48493', keyword: '#c25a80', string: '#4f9a6d', number: '#c0694f', type: '#9265a8', tag: '#c25a80', attr: '#b0664f', variable: '#5e4452', heading: '#c25a80' },
+    },
+    {
+      id: 'matcha-latte', name: 'Matcha Latte', group: 'Cozy', mode: 'light', base: 'vs',
+      ui: { bg: '#faf7ef', panel: '#fdfbf6', panel2: '#f0efe2', panel3: '#fefdf9', line: '#e4e3d3', line2: '#d3d2bd',
+        text: '#4a4a3a', muted: '#686853', accent: '#759153', onAccent: '#1a200f', danger: '#bf5a3f', done: '#a3a58f' },
+      side: '#eef1e2',
+      editor: { bg: '#faf7ef', fg: '#4a4a3a', lineNo: '#949376', lineNoActive: '#4a4a3a', lineHl: '#f2f2e6', selection: '#dfe7cc', cursor: '#759153' },
+      syntax: { comment: '#8f8e78', keyword: '#678746', string: '#a77634', number: '#b46a4a', type: '#8a7340', tag: '#678746', attr: '#a77634', variable: '#4a4a3a', heading: '#678746' },
+    },
+    {
+      id: 'lavender-haze', name: 'Lavender Haze', group: 'Cozy', mode: 'light', base: 'vs',
+      ui: { bg: '#f8f5fd', panel: '#fcfaff', panel2: '#efe9fa', panel3: '#fdfcff', line: '#e6dff5', line2: '#d5cbec',
+        text: '#4b3f63', muted: '#6c6185', accent: '#9476ce', onAccent: '#1e1533', danger: '#c94f76', done: '#a59cba' },
+      side: '#eee8fa',
+      editor: { bg: '#f8f5fd', fg: '#4b3f63', lineNo: '#978cb1', lineNoActive: '#4b3f63', lineHl: '#f1ecfb', selection: '#e0d4f6', cursor: '#9476ce' },
+      syntax: { comment: '#9389ab', keyword: '#8466c4', string: '#c25a8d', number: '#5d86b8', type: '#a0609e', tag: '#8466c4', attr: '#c25a8d', variable: '#4b3f63', heading: '#8466c4' },
+    },
+    {
+      id: 'cocoa-night', name: 'Cocoa Night', group: 'Cozy', mode: 'dark', base: 'vs-dark',
+      ui: { bg: '#2a211e', panel: '#322825', panel2: '#3a2f2b', panel3: '#2f2623', line: '#43362f', line2: '#5a4a41',
+        text: '#f2e3d5', muted: '#b09a89', accent: '#f0a07a', onAccent: '#231c19', danger: '#e8828a', done: '#7f6c62', lrn: '#c9a6e0' },
+      side: '#231c19',
+      editor: { bg: '#2a211e', fg: '#f2e3d5', lineNo: '#8a766b', lineNoActive: '#f2e3d5', lineHl: '#332925', selection: '#4d3b33', cursor: '#f0a07a' },
+      syntax: { comment: '#9c877a', keyword: '#f0a07a', string: '#a9d4b5', number: '#e8c38e', type: '#c9a6e0', tag: '#f2a7b5', attr: '#e8c38e', variable: '#f2e3d5', heading: '#f0a07a' },
+    },
     // ------------------------------------------------------- high contrast
     // For accessibility: maximum contrast, strong edges — VS Code's own two.
     {

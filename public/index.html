@@ -99,6 +99,9 @@
   @keyframes rowIn { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
   @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
 
+  /* Taken out of the app for good (see GONE in the script). */
+  [data-gone], #esFocus { display: none !important; }
+
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;
     -webkit-app-region: drag; }
   /* Everything interactive opts back out, or it would just move the window. */
@@ -2799,6 +2802,15 @@
   .wrap > #page-docs .ws { height: 100%; max-height: none; }
   #page-docs .ws { display: none !important; }
   .pad-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  /* Doc is a room of its own: while it is open it fills the window. Only a
+     slim strip stays at the top, to hold the traffic lights and drag the
+     window by; the way back to the app is in the pad's own sidebar. */
+  body.doc-full .wrap > header, body.doc-full .mainnav, body.doc-full #pageTabsBar { display: none !important; }
+  body.doc-full .wrap > #page-docs { position: fixed; top: 30px; left: 0; right: 0; bottom: 0; height: auto;
+    min-height: 0; z-index: 90; border: 0; border-radius: 0; }
+  body.doc-full::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 30px; z-index: 89;
+    background: var(--side, var(--bg)); border-bottom: 1px solid var(--line); }
+  body.doc-full .titlebar-grab { z-index: 91; height: 30px; }
   /* That row was a window drag handle because it used to be the top of the
      window, and it cleared the traffic lights for the same reason. */
   .wrap > #page-docs .ws-tabrow { -webkit-app-region: no-drag; }
@@ -3834,19 +3846,19 @@
 <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
   <nav class="mainnav">
     <button class="nav-btn active" data-page="today"><svg class="ico" viewBox="0 0 24 24"><use href="#i-today"/></svg>Today</button>
-    <button class="nav-btn" data-page="tasks"><svg class="ico" viewBox="0 0 24 24"><use href="#i-tasks"/></svg>Tasks</button>
-    <button class="nav-btn" data-page="projects"><svg class="ico" viewBox="0 0 24 24"><use href="#i-projects"/></svg>Projects</button>
+    <button class="nav-btn" data-page="tasks" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-tasks"/></svg>Tasks</button>
+    <button class="nav-btn" data-page="projects" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-projects"/></svg>Projects</button>
     <button class="nav-btn" data-page="learning"><svg class="ico" viewBox="0 0 24 24"><use href="#i-learning"/></svg>Learning</button>
     <button class="nav-btn" data-page="inbox"><svg class="ico" viewBox="0 0 24 24"><use href="#i-inbox"/></svg>Inbox</button>
     <button class="nav-btn" data-page="docs"><svg class="ico" viewBox="0 0 24 24"><use href="#i-docs"/></svg>Doc</button>
     <button class="nav-btn" data-page="ideas"><svg class="ico" viewBox="0 0 24 24"><use href="#i-ideas"/></svg>Ideas</button>
     <button class="nav-btn" data-page="calendar"><svg class="ico" viewBox="0 0 24 24"><use href="#i-calendar"/></svg>Calendar</button>
-    <button class="nav-btn" data-page="graph"><svg class="ico" viewBox="0 0 24 24"><use href="#i-tasks"/></svg>Graph<span class="nav-badge" id="graphBadge"></span></button>
-    <button class="nav-btn" data-page="due"><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Due<span class="nav-badge" id="dueBadge"></span></button>
-    <button class="nav-btn" data-page="reminders"><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Reminders</button>
-    <button class="nav-btn" data-page="focus"><svg class="ico" viewBox="0 0 24 24"><use href="#i-focus"/></svg>Focus</button>
-    <button class="nav-btn" data-page="nutrition"><svg class="ico" viewBox="0 0 24 24"><use href="#i-nutrition"/></svg>Nutrition</button>
-    <button class="nav-btn" data-page="review"><svg class="ico" viewBox="0 0 24 24"><use href="#i-review"/></svg>Review</button>
+    <button class="nav-btn" data-page="graph" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-tasks"/></svg>Graph<span class="nav-badge" id="graphBadge"></span></button>
+    <button class="nav-btn" data-page="due" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Due<span class="nav-badge" id="dueBadge"></span></button>
+    <button class="nav-btn" data-page="reminders" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Reminders</button>
+    <button class="nav-btn" data-page="focus" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-focus"/></svg>Focus</button>
+    <button class="nav-btn" data-page="nutrition" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-nutrition"/></svg>Nutrition</button>
+    <button class="nav-btn" data-page="review" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-review"/></svg>Review</button>
   </nav>
 
   <div class="datebar">
@@ -3862,7 +3874,7 @@
 
   <div class="encourage" id="encourage"></div>
 
-  <div class="reminderbar" id="reminderBar" style="display:none"></div>
+  <div class="reminderbar" id="reminderBar" style="display:none" data-gone></div>
 
   <div class="toprow">
   <div class="spotcard" id="spotBar" style="display:none">
@@ -3938,7 +3950,7 @@
   </div>
 
   <!-- Day-off banner (shown instead of location/punch cells on off days) -->
-  <div class="offbanner" id="offBanner">
+  <div class="offbanner" id="offBanner" data-gone>
     <div class="offbanner-main">
       <div class="offbanner-emoji" id="offEmoji">🌴</div>
       <div>
@@ -3956,7 +3968,7 @@
   </div>
   </div>
 
-  <div class="daybar" id="daybar">
+  <div class="daybar" id="daybar" data-gone>
     <div class="workcells" id="workCells">
       <div class="cell">
         <span class="cell-label">Location</span>
@@ -3996,7 +4008,7 @@
     </div>
   </div>
 
-  <div class="sessionlog" id="sessionLog"></div>
+  <div class="sessionlog" id="sessionLog" data-gone></div>
 
   <div class="addrow">
     <input id="newTask" placeholder="Add a task…" autocomplete="off" />
@@ -4015,15 +4027,15 @@
     </div>
     <button class="addbtn" id="add">+</button>
   </div>
-  <input id="newNote" class="noteinput" placeholder="Add a note for this task (optional)…" autocomplete="off" />
+  <input id="newNote" class="noteinput" data-gone placeholder="Add a note for this task (optional)…" autocomplete="off" />
 
-  <div class="hints"><kbd>N</kbd> add · <kbd>/</kbd> search · <kbd>F</kbd> focus · <kbd>T</kbd> tasks · <kbd>P</kbd> projects · <kbd>L</kbd> learning · <kbd>I</kbd> ideas · <kbd>W</kbd> review · <kbd>C</kbd> capture · <kbd>D</kbd> planner · <kbd>←</kbd> <kbd>→</kbd> day</div>
+  <div class="hints" data-gone><kbd>N</kbd> add · <kbd>/</kbd> search · <kbd>F</kbd> focus · <kbd>T</kbd> tasks · <kbd>P</kbd> projects · <kbd>L</kbd> learning · <kbd>I</kbd> ideas · <kbd>W</kbd> review · <kbd>C</kbd> capture · <kbd>D</kbd> planner · <kbd>←</kbd> <kbd>→</kbd> day</div>
 
   <div class="agenda" id="agenda" style="display:none"></div>
   <div class="resurface" id="resurface" style="display:none"></div>
-  <div class="inboxnudge" id="inboxNudge" style="display:none"></div>
+  <div class="inboxnudge" id="inboxNudge" style="display:none" data-gone></div>
   <div class="nodata" id="noData" style="display:none"></div>
-  <div class="learn-today" id="learnTodayCard"></div>
+  <div class="learn-today" id="learnTodayCard" data-gone></div>
 
   <div class="board" id="board"></div>
 
@@ -5199,6 +5211,7 @@ function tickFocus() {
 }
 
 function openFocusMode() {
+  if (GONE.has('focus')) return;
   const s = openSession();
   if (s) fmSelectedTask = s.taskId || null;
   $('#focusMode').classList.remove('hidden');
@@ -6497,7 +6510,12 @@ function measurePageTop() {
 addEventListener('resize', measurePageTop);
 let todayScrollY = 0;      // where the board was, to come back to it
 
-const PAGES = ['tasks', 'projects', 'learning', 'docs', 'ideas', 'inbox', 'review', 'calendar', 'reminders', 'focus', 'due', 'graph', 'nutrition'];
+// Taken out of the app for good on 2026-12-18: no tab, no shortcut, no command,
+// no Settings switch to bring them back. What they stored stays in the data
+// folder untouched; only the way in is gone.
+const GONE = new Set(['tasks', 'projects', 'graph', 'due', 'reminders', 'focus', 'nutrition', 'review']);
+const PAGES = ['tasks', 'projects', 'learning', 'docs', 'ideas', 'inbox', 'review', 'calendar', 'reminders', 'focus', 'due', 'graph', 'nutrition']
+  .filter((p) => !GONE.has(p));
 const PAGE_TITLE = {
   tasks: 'Tasks', projects: 'Projects', learning: 'Learning', docs: 'Doc', ideas: 'Ideas',
   inbox: 'Inbox', review: 'Review', calendar: 'Calendar', reminders: 'Reminders',
@@ -6576,6 +6594,7 @@ function renderPageTabs() {
 }
 
 async function openPage(name) {
+  if (GONE.has(name)) return;
   await loadStores();
   await refreshDays();
   // Leaving the board: remember where it was scrolled to, then start the page
@@ -6586,6 +6605,7 @@ async function openPage(name) {
   activePage = name;
   document.body.classList.add('page-open');
   document.body.classList.toggle('page-full', name === 'docs' || name === 'graph');
+  document.body.classList.toggle('doc-full', name === 'docs');
   if (switching) window.scrollTo(0, 0);
   measurePageTop();
   renderPageTabs();
@@ -6610,7 +6630,7 @@ function closePage() {
   PAGES.forEach((p) => $('#page-' + p).classList.add('hidden'));
   closeProjectDetail(); closeLearnDetail();
   activePage = null;
-  document.body.classList.remove('page-open', 'page-full');
+  document.body.classList.remove('page-open', 'page-full', 'doc-full');
   renderPageTabs();
   syncNav();
   // Directly, not in a frame callback: scrollTo lays out the board first on
@@ -6694,6 +6714,7 @@ function createProject(title, seed) {
 // ---------- Project detail: the command center ----------
 let detailProjectId = null;
 function openProjectDetail(id) {
+  if (GONE.has('projects')) return;
   detailProjectId = id;
   touchRecent('project', id);
   $('#projectDetail').classList.remove('hidden');
@@ -7446,6 +7467,7 @@ addEventListener('message', (e) => {
   else if (e.data.type === 'tn:docs-changed') loadDocs(true);
   else if (e.data.type === 'tn:open-browser') openPad(e.data.id);
   else if (e.data.type === 'tn:copy-link') copyPadLink(e.data.id);
+  else if (e.data.type === 'tn:leave') closePage();      // the pad's ‹ Task Notes
 });
 
 // ---------- sidebar ----------
@@ -8434,20 +8456,9 @@ function docCommands() {
     { ic: '🎒', t: 'Open Learning', run: () => openPage('learning') },
     // Like VS Code's theme picker: type "theme" and pick.
     ...TNThemes.THEMES.map((th) => ({ ic: '🎨', t: 'Theme: ' + th.name, run: () => chooseTheme(th.id) })),
-    { ic: '📦', t: 'Open Projects', run: () => openPage('projects') },
     { ic: '💡', t: 'Open Ideas', run: () => openPage('ideas') },
-    { ic: '✓', t: 'Open Tasks', run: () => openPage('tasks') },
-    { ic: '📈', t: 'Open Weekly Review', run: () => openPage('review') },
-    { ic: '🔔', t: 'Remind me on a day…', run: () => openReminderSheet() },
     { ic: '📅', t: 'Open Calendar', run: () => openPage('calendar') },
     { ic: '🗓', t: 'Day planner — day types, jump to a day', run: () => openCalendar() },
-    { ic: '🎯', t: 'Start focus session', run: () => { closePage(); fmProject = null; openFocusMode(); } },
-    { ic: '🍽', t: 'Open Nutrition', run: () => nuOpen() },
-    { ic: '🍽', t: 'Nutrition today', run: () => nuOpen({ today: true }) },
-    { ic: '＋', t: 'Log food', run: () => nuOpen({ today: true, add: NU.mealForHour(new Date().getHours()) }) },
-    { ic: '⚖', t: 'Log weight', run: () => nuOpen({ today: true, weight: true }) },
-    ...['breakfast', 'lunch', 'dinner'].map((m) => ({ ic: '↻', t: 'Repeat ' + m,
-      run: async () => { await nuOpen({ today: true }); await nuRepeat(m, iso(new Date())); } })),
   ].filter(Boolean);
 }
 async function openCmdk() {
@@ -9451,7 +9462,11 @@ function renderNoData() {
   if (!el) return;
   const anyHistory = (allDays || []).some((d) => (d.tasks || []).length);
   const st = (syncData && syncData.sync) || null;
-  if (anyHistory || !st) { el.style.display = 'none'; return; }
+  // Connected, synced, and nothing waiting on the other side: then an empty
+  // board really is empty (a fresh start), and "press Sync to pull" would
+  // send you looking for data that is not there.
+  const upToDate = !!(st && st.ready && st.remote && st.lastSync && !st.lastError && !st.behind);
+  if (anyHistory || !st || upToDate) { el.style.display = 'none'; return; }
   el.style.display = '';
   el.innerHTML = '<b>No tasks on this machine yet.</b><br>'
     + 'Task Notes is reading <code>' + escapeHtml(st.data || '') + '</code>'
@@ -9705,19 +9720,12 @@ async function saveFocusWrap() {
 const SETTING_SECTIONS = [
   { k: 'encourage', sel: '#encourage',      label: 'Encouragement line',  sub: '“You’re on a roll”' },
   { k: 'spotify',   sel: '#spotBar',        label: 'Music player',        sub: 'Spotify card' },
-  { k: 'workcells', sel: '#workCells',      label: 'Location & hours',    sub: 'Home/office, clock in and out' },
-  { k: 'focus',     sel: '#focusCell',      label: 'Focus timer',         sub: 'Timer and daily goal' },
-  { k: 'sessions',  sel: '#sessionLog',     label: 'Focus session log',   sub: 'Today’s finished sessions' },
   { k: 'agenda',    sel: '#agenda',         label: 'Calendar agenda',     sub: 'Today’s meetings' },
   { k: 'resurface', sel: '#resurface',      label: 'Learning resurface',  sub: 'Something to revisit' },
-  { k: 'inbox',     sel: '#inboxNudge',     label: 'Inbox nudge',         sub: 'Unprocessed captures' },
-  { k: 'learn',     sel: '#learnTodayCard', label: 'Learn today',         sub: 'One thing to understand' },
   { k: 'backlog',   sel: '#backlog',        label: 'Backlog strip',       sub: 'Work parked for later' },
 ];
 const SETTING_PAGES = [
-  ['tasks', 'Tasks'], ['projects', 'Projects'], ['learning', 'Learning'], ['docs', 'Doc'],
-  ['ideas', 'Ideas'], ['inbox', 'Inbox'], ['calendar', 'Calendar'], ['reminders', 'Reminders'],
-  ['focus', 'Focus'], ['review', 'Review'], ['due', 'Due'], ['graph', 'Graph'], ['nutrition', 'Nutrition'],
+  ['learning', 'Learning'], ['docs', 'Doc'], ['ideas', 'Ideas'], ['inbox', 'Inbox'], ['calendar', 'Calendar'],
 ];
 
 let settings = null;
@@ -9755,8 +9763,6 @@ function applySettings() {
   SETTING_SECTIONS.forEach((x) => {
     document.querySelectorAll(x.sel).forEach((el) => setHidden(el, !settings.sections[x.k]));
   });
-  // The day bar is only a container. With both halves off it is an empty box.
-  setHidden($('#daybar'), !settings.sections.workcells && !settings.sections.focus);
 
   SETTING_PAGES.forEach(([k]) => {
     document.querySelectorAll('.nav-btn[data-page="' + k + '"]').forEach((b) =>
@@ -9766,7 +9772,7 @@ function applySettings() {
   if (activePage && settings.pages[activePage] === false) closePage();
 }
 
-const SIMPLE = { sections: false, pages: ['tasks', 'docs'] };
+const SIMPLE = { sections: false, pages: ['docs'] };
 function applyPreset(kind) {
   const keepOld = !!(settings && settings.downloads && settings.downloads.keepOld);
   settings = defaultSettings();
@@ -12822,6 +12828,8 @@ function remindersOn(dayISO) {
 // asked to be stopped by should stop you. Ack is right there and is the way
 // back to work — it buys quiet, less of it each time.
 function renderReminders() {
+  // No reminder pop-ups and no notifications: reminders are gone.
+  if (GONE.has('reminders')) return;
   const day = iso(current);
   const due = remindersDue(day);
   const block = $('#remBlock');
@@ -13107,6 +13115,7 @@ function renderRemindersPage() {
 
 // A small sheet, because a reminder is two fields and should not be a page.
 function openReminderSheet(seedText, seedDate, taskId) {
+  if (GONE.has('reminders')) return;
   const m = $('#reminderSheet');
   const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
   $('#remText').value = seedText || '';
@@ -14666,6 +14675,7 @@ function nuGo(date) {
 }
 // From the palette and anywhere else that wants a particular view of the page.
 async function nuOpen(o) {
+  if (GONE.has('nutrition')) return;
   o = o || {};
   if (o.today) { nuBoardDay = iso(current); nuDate = iso(new Date()); }
   nuView = o.view || 'day';
@@ -17381,14 +17391,10 @@ addEventListener('keydown', (e) => {
 
   if (e.key === 'n') { e.preventDefault(); $('#newTask').focus(); }
   else if (e.key === '/') { e.preventDefault(); $('#searchInput').focus(); }
-  else if (e.key === 'f') { e.preventDefault(); $('#focusMode').classList.contains('hidden') ? openFocusMode() : closeFocusMode(); }
   else if (e.key === 's') { e.preventDefault(); overlayOpen || openSummary(); }
   else if (e.key === 'd') { e.preventDefault(); overlayOpen || openCalendar(); }
-  else if (e.key === 'p') { e.preventDefault(); overlayOpen || openPage('projects'); }
   else if (e.key === 'l') { e.preventDefault(); overlayOpen || openPage('learning'); }
   else if (e.key === 'i') { e.preventDefault(); overlayOpen || openPage('ideas'); }
-  else if (e.key === 't') { e.preventDefault(); overlayOpen || openPage('tasks'); }
-  else if (e.key === 'w') { e.preventDefault(); overlayOpen || openPage('review'); }
   else if (e.key === 'ArrowLeft' && !overlayOpen) { current.setDate(current.getDate() - 1); load(); }
   else if (e.key === 'ArrowRight' && !overlayOpen) { current.setDate(current.getDate() + 1); load(); }
 });
