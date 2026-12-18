@@ -24,8 +24,9 @@
       // Soft on purpose: a warm off-white rather than #fff, and text a step
       // short of black. Full white under near-black is what glares.
       ui: { bg: '#f4f4f1', panel: '#fafaf8', panel2: '#ecece8', panel3: '#fcfcfa', line: '#e0e0db', line2: '#cfcfc9',
-        text: '#34373d', muted: '#686c74', accent: '#3a72bd', onAccent: '#ffffff', danger: '#c0433f', done: '#9a9ea6' },
+        text: '#34373d', muted: '#64686f', accent: '#3a72bd', onAccent: '#ffffff', danger: '#c0433f', done: '#9a9ea6' },
       side: '#efefeb',
+      hl: '#f8e7ad',
       editor: { bg: '#fafaf8', fg: '#34373d', lineNo: '#909397', lineNoActive: '#4b4e55', lineHl: '#efefeb', selection: '#cfe0f5', cursor: '#34373d' },
       // Muted syntax too: Monaco's own light colours are pure #0000ff blue and
       // brick red, the loudest part of VS Code's light theme.
@@ -34,7 +35,7 @@
     {
       id: 'solarized-light', name: 'Solarized Light', group: 'Light', mode: 'light', base: 'vs',
       ui: { bg: '#fdf6e3', panel: '#f7f0dc', panel2: '#eee8d5', panel3: '#fdf6e3', line: '#e5dec9', line2: '#d3cbb3',
-        text: '#4f636a', muted: '#5c6e73', accent: '#1e78b9', onAccent: '#ffffff', danger: '#c9302c', done: '#93a1a1' },
+        text: '#4f636a', muted: '#566a6f', accent: '#1e78b9', onAccent: '#ffffff', danger: '#c9302c', done: '#93a1a1' },
       side: '#eee8d5',
       editor: { bg: '#fdf6e3', fg: '#586e75', lineNo: '#869393', lineNoActive: '#586e75', lineHl: '#eee8d5', selection: '#e3dcc6', cursor: '#657b83' },
       syntax: { comment: '#828f8f', keyword: '#819400', string: '#299c93', number: '#d33682', type: '#b08500', tag: '#268bd2', attr: '#b08500', variable: '#268bd2', heading: '#cb4b16' },
@@ -53,12 +54,13 @@
       ui: { bg: '#1e1e1e', panel: '#252526', panel2: '#2d2d30', panel3: '#252526', line: '#333333', line2: '#454545',
         text: '#d4d4d4', muted: '#9da3ad', accent: '#2d77bc', onAccent: '#ffffff', danger: '#f48771', done: '#6f7680' },
       side: '#252526',
+      hl: '#3e3921',
       editor: { bg: '#1e1e1e', fg: '#d4d4d4', lineNo: '#858585', lineNoActive: '#c6c6c6', lineHl: '#282828', selection: '#264f78', cursor: '#aeafad' },
     },
     {
       id: 'one-dark', name: 'One Dark', group: 'Dark', mode: 'dark', base: 'vs-dark',
       ui: { bg: '#282c34', panel: '#21252b', panel2: '#2c313a', panel3: '#21252b', line: '#3a3f4b', line2: '#4b5263',
-        text: '#c5cad3', muted: '#8f96a3', accent: '#4b74c6', onAccent: '#ffffff', danger: '#e06c75', done: '#5c6370' },
+        text: '#c5cad3', muted: '#959cab', accent: '#4b74c6', onAccent: '#ffffff', danger: '#e7838b', done: '#5c6370' },
       side: '#21252b',
       editor: { bg: '#282c34', fg: '#abb2bf', lineNo: '#6b7489', lineNoActive: '#abb2bf', lineHl: '#2c313c', selection: '#3e4451', cursor: '#528bff' },
       syntax: { comment: '#7f848e', keyword: '#c678dd', string: '#98c379', number: '#d19a66', type: '#e5c07b', tag: '#e06c75', attr: '#d19a66', variable: '#e06c75', heading: '#e06c75' },
@@ -81,8 +83,8 @@
     },
     {
       id: 'nord', name: 'Nord', group: 'Dark', mode: 'dark', base: 'vs-dark',
-      ui: { bg: '#2e3440', panel: '#3b4252', panel2: '#434c5e', panel3: '#3b4252', line: '#434c5e', line2: '#4c566a',
-        text: '#e5e9f0', muted: '#aab4c6', accent: '#88c0d0', onAccent: '#2e3440', danger: '#d57780', done: '#6d7a94' },
+      ui: { bg: '#2e3440', panel: '#3b4252', panel2: '#434c5e', panel3: '#3b4252', line: '#4a5367', line2: '#4c566a',
+        text: '#e5e9f0', muted: '#b4bdcd', accent: '#88c0d0', onAccent: '#2e3440', danger: '#e0959c', done: '#6d7a94' },
       side: '#3b4252',
       editor: { bg: '#2e3440', fg: '#d8dee9', lineNo: '#707c94', lineNoActive: '#d8dee9', lineHl: '#3b4252', selection: '#434c5e', cursor: '#d8dee9' },
       syntax: { comment: '#7b88a1', keyword: '#81a1c1', string: '#a3be8c', number: '#b48ead', type: '#8fbcbb', tag: '#81a1c1', attr: '#8fbcbb', variable: '#d8dee9', heading: '#88c0d0' },
@@ -90,45 +92,59 @@
     {
       id: 'solarized-dark', name: 'Solarized Dark', group: 'Dark', mode: 'dark', base: 'vs-dark',
       ui: { bg: '#002b36', panel: '#073642', panel2: '#0b4050', panel3: '#073642', line: '#0f4655', line2: '#1d5b6b',
-        text: '#a7b4b4', muted: '#909fa1', accent: '#3794d6', onAccent: '#002b36', danger: '#e2504c', done: '#586e75' },
+        text: '#a7b4b4', muted: '#9aa9ab', accent: '#3794d6', onAccent: '#002b36', danger: '#f06e69', done: '#586e75' },
       side: '#073642',
       editor: { bg: '#002b36', fg: '#93a1a1', lineNo: '#60757c', lineNoActive: '#93a1a1', lineHl: '#073642', selection: '#094352', cursor: '#839496' },
       syntax: { comment: '#6c8288', keyword: '#859900', string: '#2aa198', number: '#d33682', type: '#b58900', tag: '#268bd2', attr: '#b58900', variable: '#268bd2', heading: '#cb4b16' },
     },
     // ----------------------------------------------------------------- cozy
-    // Soft, warm pastels. A pastel is too pale to read as a link on its own
-    // ground, so each accent is its anchor deepened just enough for 3:1 on
-    // the sidebar, and buttons carry a deep ink rather than white.
+    // Warm neutral surfaces with one accent each, deepened from its pastel
+    // just enough to read as a link (3:1 on the sidebar). Strawberry, Matcha
+    // and Lavender buttons carry white text at 4.5:1 or better; Cocoa Night
+    // keeps a dark ink on its peach.
+    //
+    // `hl` is the Doc highlighter's colour (optional; the pad has a fallback).
+    // It is never the accent's hue: the selection and a comment's underline
+    // are the accent, so a highlight in the same hue could not be told from
+    // either. Butter yellow on the light themes, plum on Cocoa. Both the text
+    // and struck (muted) text stay at 4.5:1 on it.
     {
+      // Strawberries in milk: milky cream, warm cocoa-grey ink, one
+      // strawberry accent. Danger is brick so a delete never looks like a
+      // primary button, and done is a quiet neutral.
       id: 'strawberry-milk', name: 'Strawberry Milk', group: 'Cozy', mode: 'light', base: 'vs',
-      ui: { bg: '#fff6f7', panel: '#fffafb', panel2: '#fbe9ee', panel3: '#fffcfc', line: '#f3dae2', line2: '#e8c5d1',
-        text: '#5e4452', muted: '#82606f', accent: '#ce6589', onAccent: '#2b1420', danger: '#c4475a', done: '#72ae89' },
-      side: '#fce8ee',
-      editor: { bg: '#fff6f7', fg: '#5e4452', lineNo: '#af8898', lineNoActive: '#5e4452', lineHl: '#fdeef2', selection: '#f7d2de', cursor: '#ce6589' },
-      syntax: { comment: '#a48493', keyword: '#c25a80', string: '#4f9a6d', number: '#c0694f', type: '#9265a8', tag: '#c25a80', attr: '#b0664f', variable: '#5e4452', heading: '#c25a80' },
+      ui: { bg: '#fbf7f4', panel: '#fffdfb', panel2: '#f4ece8', panel3: '#fffefd', line: '#ece2dd', line2: '#ddd0ca',
+        text: '#433739', muted: '#72636a', accent: '#c2456a', onAccent: '#ffffff', danger: '#9c5a10', done: '#a3979a' },
+      side: '#f6efeb',
+      hl: '#fbe7b0',
+      editor: { bg: '#fcf9f6', fg: '#433739', lineNo: '#9d8f92', lineNoActive: '#433739', lineHl: '#f6f0ec', selection: '#f5d3dc', cursor: '#c2456a' },
+      syntax: { comment: '#968a8c', keyword: '#b23e60', string: '#4b8758', number: '#ad5d2c', type: '#8a5a78', tag: '#b23e60', attr: '#ad5d2c', variable: '#433739', heading: '#a83a5a' },
     },
     {
       id: 'matcha-latte', name: 'Matcha Latte', group: 'Cozy', mode: 'light', base: 'vs',
       ui: { bg: '#faf7ef', panel: '#fdfbf6', panel2: '#f0efe2', panel3: '#fefdf9', line: '#e4e3d3', line2: '#d3d2bd',
-        text: '#4a4a3a', muted: '#686853', accent: '#759153', onAccent: '#1a200f', danger: '#bf5a3f', done: '#a3a58f' },
-      side: '#eef1e2',
-      editor: { bg: '#faf7ef', fg: '#4a4a3a', lineNo: '#949376', lineNoActive: '#4a4a3a', lineHl: '#f2f2e6', selection: '#dfe7cc', cursor: '#759153' },
-      syntax: { comment: '#8f8e78', keyword: '#678746', string: '#a77634', number: '#b46a4a', type: '#8a7340', tag: '#678746', attr: '#a77634', variable: '#4a4a3a', heading: '#678746' },
+        text: '#3f4034', muted: '#686853', accent: '#557d32', onAccent: '#ffffff', danger: '#b5523a', done: '#a3a58f' },
+      side: '#f1f1e6',
+      hl: '#f6e6aa',
+      editor: { bg: '#faf7ef', fg: '#3f4034', lineNo: '#949376', lineNoActive: '#3f4034', lineHl: '#f2f2e6', selection: '#dde8cc', cursor: '#557d32' },
+      syntax: { comment: '#8f8e78', keyword: '#4f7530', string: '#a77634', number: '#b46a4a', type: '#8a7340', tag: '#4f7530', attr: '#a77634', variable: '#3f4034', heading: '#4f7530' },
     },
     {
       id: 'lavender-haze', name: 'Lavender Haze', group: 'Cozy', mode: 'light', base: 'vs',
-      ui: { bg: '#f8f5fd', panel: '#fcfaff', panel2: '#efe9fa', panel3: '#fdfcff', line: '#e6dff5', line2: '#d5cbec',
-        text: '#4b3f63', muted: '#6c6185', accent: '#9476ce', onAccent: '#1e1533', danger: '#c94f76', done: '#a59cba' },
-      side: '#eee8fa',
-      editor: { bg: '#f8f5fd', fg: '#4b3f63', lineNo: '#978cb1', lineNoActive: '#4b3f63', lineHl: '#f1ecfb', selection: '#e0d4f6', cursor: '#9476ce' },
-      syntax: { comment: '#9389ab', keyword: '#8466c4', string: '#c25a8d', number: '#5d86b8', type: '#a0609e', tag: '#8466c4', attr: '#c25a8d', variable: '#4b3f63', heading: '#8466c4' },
+      ui: { bg: '#f8f6fb', panel: '#fdfcff', panel2: '#efebf6', panel3: '#fefdff', line: '#e5e0ee', line2: '#d4cde3',
+        text: '#3f3852', muted: '#675f7b', accent: '#7a5cc4', onAccent: '#ffffff', danger: '#b8436a', done: '#a59cba' },
+      side: '#f1edf8',
+      hl: '#f5e9ab',
+      editor: { bg: '#f8f6fb', fg: '#3f3852', lineNo: '#978cb1', lineNoActive: '#3f3852', lineHl: '#f2eff8', selection: '#e2d9f5', cursor: '#7a5cc4' },
+      syntax: { comment: '#9389ab', keyword: '#7457bd', string: '#b8557f', number: '#5d86b8', type: '#a0609e', tag: '#7457bd', attr: '#b8557f', variable: '#3f3852', heading: '#7457bd' },
     },
     {
       id: 'cocoa-night', name: 'Cocoa Night', group: 'Cozy', mode: 'dark', base: 'vs-dark',
-      ui: { bg: '#2a211e', panel: '#322825', panel2: '#3a2f2b', panel3: '#2f2623', line: '#43362f', line2: '#5a4a41',
-        text: '#f2e3d5', muted: '#b09a89', accent: '#f0a07a', onAccent: '#231c19', danger: '#e8828a', done: '#7f6c62', lrn: '#c9a6e0' },
-      side: '#231c19',
-      editor: { bg: '#2a211e', fg: '#f2e3d5', lineNo: '#8a766b', lineNoActive: '#f2e3d5', lineHl: '#332925', selection: '#4d3b33', cursor: '#f0a07a' },
+      ui: { bg: '#2a211e', panel: '#322825', panel2: '#3b302b', panel3: '#362b27', line: '#443731', line2: '#5a4a41',
+        text: '#f2e3d5', muted: '#b7a291', accent: '#f0a07a', onAccent: '#231c19', danger: '#e98fc8', done: '#8a766b', lrn: '#c9a6e0' },
+      side: '#251d1a',
+      hl: '#4a3045',
+      editor: { bg: '#2a211e', fg: '#f2e3d5', lineNo: '#8a766b', lineNoActive: '#f2e3d5', lineHl: '#312723', selection: '#5a4436', cursor: '#f0a07a' },
       syntax: { comment: '#9c877a', keyword: '#f0a07a', string: '#a9d4b5', number: '#e8c38e', type: '#c9a6e0', tag: '#f2a7b5', attr: '#e8c38e', variable: '#f2e3d5', heading: '#f0a07a' },
     },
     // ------------------------------------------------------- high contrast
@@ -178,6 +194,7 @@
       '--active': 'color-mix(in srgb, ' + u.accent + ' 16%, ' + t.side + ')',
     };
     if (u.lrn) v['--lrn'] = u.lrn;
+    if (t.hl) v['--hl'] = t.hl;
     return v;
   }
   // Put a theme on a document: the id and the way it leans for the
@@ -188,6 +205,9 @@
     el.dataset.theme = t.id;
     el.dataset.mode = t.mode;
     const vars = cssVars(t);
+    // The optional tokens go first, so a theme without them falls back to
+    // the stylesheet rather than keeping the last theme's value.
+    ['--hl', '--lrn'].forEach((k) => el.style.removeProperty(k));
     Object.keys(vars).forEach((k) => el.style.setProperty(k, vars[k]));
     el.style.colorScheme = t.mode;
   }
@@ -207,11 +227,19 @@
     rules.push({ token: 'delimiter', foreground: strip(e.fg) }, { token: 'delimiter.bracket', foreground: strip(e.fg) },
       { token: 'delimiter.curly', foreground: strip(e.fg) }, { token: 'delimiter.parenthesis', foreground: strip(e.fg) },
       { token: 'delimiter.square', foreground: strip(e.fg) });
-    const brackets = {};
-    for (let i = 1; i <= 6; i++) brackets['editorBracketHighlight.foreground' + i] = e.fg;
+    const colors = {};
+    for (let i = 1; i <= 6; i++) colors['editorBracketHighlight.foreground' + i] = e.fg;
+    // While the editor is not focused (a menu or the Aa panel is open) the
+    // selection keeps its own colour, a little lighter, instead of the base
+    // theme's blue-grey; the same words elsewhere get a fainter wash of it.
+    // The high-contrast selections already carry alpha and keep their base.
+    if (/^#[0-9a-f]{6}$/i.test(e.selection)) {
+      colors['editor.inactiveSelectionBackground'] = e.selection + 'b3';
+      colors['editor.selectionHighlightBackground'] = e.selection + '80';
+    }
     return {
       base: t.base, inherit: true, rules,
-      colors: Object.assign(brackets, {
+      colors: Object.assign(colors, {
         'editor.background': e.bg, 'editor.foreground': e.fg,
         'editorLineNumber.foreground': e.lineNo, 'editorLineNumber.activeForeground': e.lineNoActive,
         'editor.lineHighlightBackground': e.lineHl, 'editor.lineHighlightBorder': e.lineHl,

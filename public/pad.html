@@ -25,6 +25,30 @@
   /* The palette arrives from themes.js as inline custom properties; these
      are only the fallback, the soft Light theme. */
   :root {
+    /* Calm UI tokens — the same scale as the app (index.html). */
+    --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --display: var(--writing);
+    --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px;
+    --r-xs: 6px; --r-sm: 8px; --r-md: 12px;
+    --h-ctl: 34px; --h-sm: 28px;
+    --ink: 52 55 61;
+    --hover: rgb(var(--ink) / .05);
+    --accent-tint: color-mix(in srgb, var(--link) 12%, transparent);
+    --accent-line: color-mix(in srgb, var(--link) 45%, var(--line));
+    /* The text colour pushed a step further from the page: the words on a
+       tint (tonal buttons, danger rows) mix towards it, so they keep 4.5:1
+       even in themes whose own text is soft (Solarized). */
+    --ink-strong: color-mix(in srgb, var(--side-text) 60%, #000);
+    --accent-text: color-mix(in srgb, var(--link) 60%, var(--ink-strong));
+    --danger-text: color-mix(in srgb, var(--danger, var(--bad)) 80%, var(--ink-strong));
+    --muted-hi: color-mix(in srgb, var(--side-muted) 85%, var(--ink-strong));
+    --ring: 0 0 0 3px color-mix(in srgb, var(--link) 24%, transparent);
+    --shadow-sm: 0 1px 2px rgb(var(--ink) / .06);
+    --shadow: 0 1px 2px rgb(var(--ink) / .04), 0 6px 18px rgb(var(--ink) / .08);
+    --shadow-lg: 0 2px 6px rgb(var(--ink) / .05), 0 18px 48px rgb(var(--ink) / .14);
+    /* Only for a theme with no marker colour of its own: faint enough that
+       the words over it keep 4.5:1 in every theme. */
+    --hl: color-mix(in srgb, #f2c94c 25%, transparent);
     --bar: #ecece8; --bar-text: #686c74;
     --side: #efefeb; --side-text: #34373d; --side-muted: #686c74; --line: #e0e0db;
     --field: #fcfcfa; --field-line: #e0e0db;
@@ -32,15 +56,25 @@
     --link: #3a72bd; --on-accent: #ffffff; --btn: #ecece8; --btn-hover: #e0e0db; --active: #e1e8f1;
     --ok: #2f855a; --warn: #c05621; --bad: #c53030; --folder: #c98a1b;
   }
-  html[data-mode="dark"] { --ok: #68d391; --warn: #f6ad55; --bad: #fc8181; --folder: #e2b457; }
+  html[data-mode="dark"] { --ok: #68d391; --warn: #f6ad55; --bad: #fc8181; --folder: #e2b457;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / .35); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .4);
+    --shadow-lg: 0 2px 8px rgb(0 0 0 / .35), 0 24px 56px rgb(0 0 0 / .55);
+    --hl: color-mix(in srgb, #7a6020 30%, transparent); --accent-tint: color-mix(in srgb, var(--link) 18%, transparent);
+    /* Dark surfaces under a tint leave little room: the words on a tonal
+       button lean to the text colour so they stay at 4.5:1 in every theme. */
+    --ink-strong: color-mix(in srgb, var(--side-text) 60%, #fff);
+    --accent-text: color-mix(in srgb, var(--link) 25%, var(--ink-strong));
+    --danger-text: color-mix(in srgb, var(--danger, var(--bad)) 55%, var(--ink-strong));
+    --muted-hi: color-mix(in srgb, var(--side-muted) 65%, var(--ink-strong)); }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: var(--main); color: var(--side-text);
-    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    font: 14px/1.5 var(--ui); }
+  ::selection { background: color-mix(in srgb, var(--link) 24%, transparent); }
   .bar { flex-shrink: 0; height: 26px; background: var(--bar); color: var(--bar-text);
     font-size: 13px; display: flex; align-items: center; justify-content: center; }
   .shell { flex: 1; min-height: 0; display: flex; position: relative; }
-  :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid color-mix(in srgb, var(--link) 70%, transparent); outline-offset: 2px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* ---- sidebar ----
@@ -50,62 +84,78 @@
   /* The notes list is a drawer: closed until you open it (Notes, or ⌘\),
      sliding in over the page from the left, and away again once you pick a
      note, press Esc, or click back on the page. */
-  .side { position: absolute; top: 0; bottom: 0; left: 0; z-index: 30; width: 18rem; display: flex; flex-direction: column;
-    overflow: hidden; background: var(--side); border-right: 1px solid var(--line); padding: .8rem .65rem 0; font-size: 15px;
-    box-shadow: 10px 0 36px rgb(0 0 0 / .2); transform: translateX(-102%); visibility: hidden;
+  .side { position: absolute; top: 44px; bottom: 28px; left: 0; z-index: 30; width: 288px; display: flex; flex-direction: column;
+    overflow: hidden; background: var(--side); border-right: 1px solid var(--line); border-top: 1px solid var(--line);
+    padding: 12px 10px 0; font-size: 14px;
+    box-shadow: var(--shadow-lg); transform: translateX(-102%); visibility: hidden;
     transition: transform 220ms cubic-bezier(.2, .7, .3, 1), visibility 0s linear 220ms; }
   body.side-open .side { transform: none; visibility: visible; transition: transform 220ms cubic-bezier(.2, .7, .3, 1); }
   @media (prefers-reduced-motion: reduce) { .side, body.side-open .side { transition: none; } }
-  .back { flex-shrink: 0; display: inline-flex; align-items: center; gap: .3rem; align-self: flex-start; margin: 0 0 .5rem;
-    padding: .2rem .5rem .2rem .3rem; border: 0; border-radius: 8px; background: none; color: var(--side-muted);
-    font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
-  .back:hover { background: var(--btn); color: var(--side-text); }
-  .back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin: .7rem 0 .15rem; padding-left: .4rem; }
-  h2 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--side-muted); margin: 0 0 .4rem; }
+  /* The page behind the open drawer takes a faint wash of the theme's ink. */
+  /* (An overlay, not an inset shadow: the editor paints its own background,
+     which would sit on top of a shadow and show as a lighter box.) */
+  body.side-open .paper::after { content: ''; position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    background: rgb(var(--ink) / .04); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 4px; padding-left: 8px; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--side-muted); margin: 0 0 6px; }
   .row h2 { margin: 0; }
-  select, .field { width: 100%; font: inherit; font-size: 14.5px; color: inherit; background: var(--field);
-    border: 1px solid var(--field-line); border-radius: 9px; padding: .38rem .65rem; margin: 0 0 .9rem; }
+  select, .field { width: 100%; height: 34px; font: inherit; font-size: 14px; color: inherit; background: var(--field);
+    border: 1px solid var(--field-line); border-radius: 8px; padding: 0 10px; margin: 0 0 16px;
+    transition: border-color 120ms ease-out, box-shadow 120ms ease-out; }
+  select { padding-right: 28px; }
+  select:hover, .field:hover { border-color: color-mix(in srgb, var(--side-text) 22%, var(--field-line)); }
+  .field:focus-visible, .field:focus, select:focus-visible, .cm-edit:focus { outline: none; border-color: var(--link); box-shadow: var(--ring); }
   select { appearance: none; cursor: pointer;
     background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
     background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
-  .btn { font: inherit; font-size: 14px; font-weight: 600; color: inherit; background: var(--btn);
-    border: 0; border-radius: 9px; padding: .32rem .7rem; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; font: inherit; font-size: 13px; font-weight: 600;
+    color: inherit; background: var(--btn); border: 0; border-radius: 8px; padding: 0 12px; cursor: pointer;
+    transition: background-color 120ms ease-out, color 120ms ease-out; }
   .btn:hover { background: var(--btn-hover); }
-  .filter { flex-shrink: 0; margin: 0 0 .45rem; padding: .34rem .65rem .34rem 1.85rem;
-    background: var(--field) no-repeat .6rem 50% / 13px 13px
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.6-3.6'/%3E%3C/svg%3E"); }
-  /* The one thing you come here to do, so it is the biggest thing here. */
-  .newnote { flex-shrink: 0; display: flex; align-items: center; gap: .45rem; width: 100%; margin: 0 0 .2rem;
-    padding: .48rem .7rem; border: 0; border-radius: 11px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 650;
-    color: var(--link); background: color-mix(in srgb, var(--link) 13%, var(--field)); }
-  .newnote:hover { background: color-mix(in srgb, var(--link) 20%, var(--field)); }
-  .newnote svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .newnote kbd { margin-left: auto; font: inherit; font-size: 11px; font-weight: 600; opacity: .6; }
+  .filter { flex-shrink: 0; height: 34px; margin: 0 0 8px; padding: 0 10px 0 32px; font-size: 14px; border-radius: 8px;
+    background: var(--field) no-repeat 11px 50% / 14px 14px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8580' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.6-3.6'/%3E%3C/svg%3E"); }
+  .filter::placeholder { color: var(--side-muted); opacity: 1; }
+  /* The one thing you come here to do: the page's one filled button. */
+  .newnote { flex-shrink: 0; display: flex; align-items: center; gap: 6px; width: 100%; height: 34px; margin: 0 0 8px;
+    padding: 0 12px; border: 0; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--on-accent); background: var(--link); transition: background-color 120ms ease-out; }
+  /* Hover moves the fill away from its words' colour (darker under white
+     words, lighter under dark ones), so it only ever gains contrast. */
+  @supports (color: rgb(from red r g b)) {
+    .newnote:hover { background: color-mix(in srgb, var(--link) 88%, rgb(from var(--on-accent) calc(255 - r) calc(255 - g) calc(255 - b))); }
+  }
+  .newnote:active { transform: scale(.98); }
+  .newnote svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .newnote kbd { margin-left: auto; font: inherit; font-size: 12px; font-weight: 600; opacity: .75; }
   /* Pinned, recent and the tree scroll together, as one list. */
-  .lists { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -.15rem .3rem; padding: 0 .15rem; }
+  .lists { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -2px 4px; padding: 0 2px; }
   .docs, .docs ul { list-style: none; margin: 0; padding: 0; }
-  .docs .sec { margin: .75rem 0 .2rem; padding-left: .4rem; font-size: 12px; font-weight: 700; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--side-muted); }
-  .docs .sec:first-child { margin-top: .5rem; }
-  .docs a, .docs .frow { display: flex; align-items: center; gap: .35rem; width: 100%; padding: .22rem .5rem .22rem .3rem;
-    border-radius: 9px; color: var(--side-text); text-decoration: none; font: inherit; font-size: 15px; white-space: nowrap; overflow: hidden; }
+  .docs .sec { margin: 12px 0 4px; padding-left: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0;
+    text-transform: none; color: var(--side-muted); }
+  .docs .sec:first-child { margin-top: 8px; }
+  .docs a, .docs .frow { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px;
+    border-radius: 8px; color: var(--side-text); text-decoration: none; font: inherit; font-size: 14px; white-space: nowrap; overflow: hidden;
+    transition: background-color 120ms ease-out; }
   .docs .dname, .docs .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* A search hit: the title, and under it the bit of the note that matched. */
-  .docs a.hit { align-items: flex-start; white-space: normal; }
-  .docs a.hit .dic { margin-top: .2rem; }
+  .docs a.hit { height: auto; padding-top: 6px; padding-bottom: 6px; align-items: flex-start; white-space: normal; }
+  .docs a.hit .dic { margin-top: 3px; }
   .docs .dtext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .docs .dtext .dname { white-space: nowrap; }
-  .docs .snip { font-size: 12.5px; line-height: 1.4; color: var(--side-muted); overflow: hidden;
+  .docs .snip { font-size: 12px; line-height: 1.4; color: var(--side-muted); overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-  .docs .snip b { font-weight: 650; color: var(--side-text); }
-  .docs .dfold { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--side-muted); }
-  .docs a:hover, .docs .frow:hover { background: var(--btn); }
-  .docs a[aria-current="page"] { background: color-mix(in srgb, var(--link) 15%, transparent); color: var(--side-text); font-weight: 650; }
+  .docs .snip b { font-weight: 600; color: var(--side-text); }
+  .docs .dfold { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--side-muted); }
+  .docs a:hover, .docs .frow:hover { background: var(--hover); }
+  .docs a[aria-current="page"] { background: color-mix(in srgb, var(--link) 10%, transparent); color: var(--side-text); font-weight: 600; }
+  html[data-mode="dark"] .docs a[aria-current="page"] { background: var(--accent-tint); }
+  /* On a tinted row the small grey words step up a little, to stay at 4.5:1. */
+  .docs a:is(:hover, [aria-current="page"]) :is(.dfold, .snip), .docs .frow:hover .fcount { color: var(--muted-hi); }
   .docs a[aria-current="page"] .dic { stroke: var(--link); }
-  .docs .pin { width: 13px; height: 13px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-  .docs .none { color: var(--side-muted); font-size: 14.5px; padding: .35rem .5rem; line-height: 1.45; }
-  .dic { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.4; stroke-linejoin: round; }
+  .docs .pin { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .docs .none { color: var(--side-muted); font-size: 14px; padding: 6px 8px; line-height: 1.45; }
+  .dic { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.6; stroke-linejoin: round; }
 
   /* Folders: one soft, rounded folder in the theme's own accent, no arrow.
      The folder itself shows whether it is open — its front tips back — and
@@ -113,73 +163,82 @@
      in reverse. The list is only repainted when what is in it changes, so a
      click just flips a class and the transition runs on the rows already
      there. */
-  .fic { width: 19px; height: 19px; flex-shrink: 0; overflow: visible; color: var(--link); fill: currentColor; }
+  .fic { width: 16px; height: 16px; flex-shrink: 0; overflow: visible; color: color-mix(in srgb, var(--link) 65%, var(--side-muted)); fill: currentColor; }
   .fic .back { opacity: .36; }
   .fic .flap { opacity: .78; transform-box: fill-box; transform-origin: 30% 100%;
     transition: transform 210ms cubic-bezier(.2, .7, .3, 1), opacity 210ms; }
   .folder.open > .frow .fic .flap { transform: skewX(-18deg) scaleY(.78); opacity: .9; }
   .docs .frow { color: var(--side-text); background: none; border: 0; cursor: pointer; text-align: left; }
-  .frow .fcount { flex-shrink: 0; font-size: 13px; color: var(--side-muted); font-variant-numeric: tabular-nums; padding-left: .3rem; }
+  .frow .fcount { flex-shrink: 0; font-size: 12px; color: var(--side-muted); font-variant-numeric: tabular-nums; padding-left: 4px; }
   .kids { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 210ms cubic-bezier(.2, .7, .3, 1); }
   .folder.open > .kids { grid-template-rows: 1fr; }
-  .kids > ul { min-height: 0; overflow: hidden; margin-left: calc(.3rem + 8px); padding-left: 7px;
+  .kids > ul { min-height: 0; overflow: hidden; margin-left: 15px; padding-left: 7px;
     border-left: 1px solid var(--line); opacity: 0; transform: translateY(-4px);
     transition: opacity 170ms ease, transform 210ms cubic-bezier(.2, .7, .3, 1); }
   .folder.open > .kids > ul { opacity: 1; transform: none; }
   .docs:hover .kids > ul { border-left-color: var(--btn-hover); }
-  .kids .empty { color: var(--side-muted); font-size: 14px; font-style: italic; padding: .2rem .5rem .35rem 1.5rem; }
+  .kids .empty { color: var(--side-muted); font-size: 13px; font-style: italic; padding: 4px 8px 6px 24px; }
   /* However deep it goes, a long name ends in … rather than pushing the
      count off the side. */
   .docs li { min-width: 0; }
-  .fedit { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--side-text); background: var(--field);
-    border: 1px solid var(--link); border-radius: 4px; padding: 0 .3rem; outline: none; }
+  .fedit { flex: 1; min-width: 0; height: 28px; font: inherit; font-size: 14px; color: var(--side-text); background: var(--field);
+    border: 1px solid var(--link); border-radius: 6px; padding: 0 6px; outline: none; box-shadow: var(--ring); }
   /* Dragging a doc onto a folder files it; onto the list itself, takes it out. */
   .docs a.dragging, .docs .frow.dragging { opacity: .45; }
   .docs .frow.sel { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--link) 55%, transparent); }
-  .folder.drop { background: color-mix(in srgb, var(--link) 11%, transparent); border-radius: 6px; }
-  .docs.drop-root { background: color-mix(in srgb, var(--link) 7%, transparent); border-radius: 6px; }
-  .docs.dragging-filed::after { content: 'Drop here for the top level'; display: block; margin-top: .3rem; padding: .45rem .6rem;
-    font-size: 14px; color: var(--side-muted); border: 1px dashed var(--field-line); border-radius: 6px; text-align: center; }
+  .folder.drop { background: var(--accent-tint); border-radius: 8px; }
+  .docs.drop-root { background: color-mix(in srgb, var(--link) 7%, transparent); border-radius: 8px; }
+  .docs.dragging-filed::after { content: 'Drop here for the top level'; display: block; margin-top: 4px; padding: 8px 10px;
+    font-size: 13px; color: var(--side-muted); border: 1px dashed var(--field-line); border-radius: 8px; text-align: center; }
   .docs a.landed { animation: landed 1s ease-out; }
   @keyframes landed { from { background: color-mix(in srgb, var(--link) 24%, transparent); } }
   @media (prefers-reduced-motion: reduce) {
     .fic .flap, .kids, .kids > ul { transition: none; }
     .docs a.landed { animation: none; }
   }
-  .acts { display: flex; align-items: center; gap: .15rem; }
-  .iconbtn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px;
+  .acts { display: flex; align-items: center; gap: 2px; }
+  .iconbtn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
     background: none; color: var(--side-muted); cursor: pointer; }
-  .iconbtn:hover { background: var(--btn); color: var(--side-text); }
-  .iconbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .row .iconbtn { width: 24px; height: 24px; border-radius: 7px; }
+  .iconbtn:hover { background: var(--hover); color: var(--side-text); }
+  .iconbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .row .iconbtn { width: 28px; height: 28px; border-radius: 6px; }
   .row .iconbtn svg { width: 16px; height: 16px; }
   /* Settings, shortcuts and about: folded under the list, open on a click. */
-  .more { flex-shrink: 0; margin: 0 -.6rem; padding: .35rem .6rem; border-top: 1px solid var(--line); font-size: 14.5px; }
-  .more > summary { display: flex; align-items: center; gap: .45rem; padding: .32rem .35rem; border-radius: 6px;
-    color: var(--side-muted); cursor: pointer; list-style: none; user-select: none; }
+  .more { flex-shrink: 0; margin: 0 -10px; padding: 6px 10px; border-top: 1px solid var(--line); font-size: 14px; }
+  .more > summary { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; color: var(--side-muted); cursor: pointer; list-style: none; user-select: none;
+    transition: background-color 120ms ease-out, color 120ms ease-out; }
   .more > summary::-webkit-details-marker { display: none; }
-  .more > summary:hover { background: var(--btn); color: var(--side-text); }
-  .more > summary svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .more > summary:hover { background: var(--hover); color: var(--side-text); }
+  .more > summary svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .more[open] > summary { color: var(--side-text); }
-  .more .in { max-height: 52vh; overflow-y: auto; padding: .7rem .35rem .4rem; }
-  .more .in h2 { margin-top: .2rem; }
-  .about p { margin: 0 0 .7rem; font-size: 14.5px; color: var(--side-text); }
+  .more .in { max-height: 52vh; overflow-y: auto; padding: 12px 6px 6px; }
+  .more .in h2 { margin-top: 4px; }
+  .about p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--side-text); }
+  .about b { font-weight: 600; }
   .about a, .linkbtn { color: var(--link); }
-  .linkbtn { font: inherit; font-size: 14.5px; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  /* The keys in a narrow column of their own, the words beside them. */
-  .keys { display: grid; grid-template-columns: max-content 1fr; gap: .3rem .6rem; margin: 0 0 1rem; font-size: 13.5px; line-height: 1.35; }
-  .keys dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--side-text); white-space: nowrap;
-    background: var(--btn); border-radius: 4px; padding: .05rem .3rem; justify-self: start; align-self: start; }
-  .keys dd { margin: 0; color: var(--side-muted); }
+  .linkbtn { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 13px; background: none; border: 0; padding: 0;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .linkbtn svg { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  /* One shortcut a line: the words on the left, the keys in a chip on the
+     right (dense, so each chip lands on the row of the words after it). */
+  .keys { display: grid; grid-template-columns: 1fr auto; grid-auto-flow: row dense; gap: 6px 12px; margin: 0 0 16px;
+    font-size: 13px; line-height: 1.4; }
+  .keys dd { grid-column: 1; grid-row: auto; order: 0; margin: 0; color: var(--side-muted); align-self: center; }
+  .keys dt { grid-column: 2; grid-row: span 1; font-family: inherit; font-size: 12px; color: var(--side-text); white-space: nowrap;
+    background: var(--btn); border-radius: 6px; padding: 1px 6px; justify-self: end; align-self: center; font-variant-numeric: tabular-nums; }
 
   /* ---- editor ---- */
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--main); }
-  .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: .35rem; padding: .3rem .6rem .25rem .5rem; }
-  .crumb { display: flex; align-items: center; gap: .4rem; min-width: 0; font-size: 14.5px; color: var(--crumb); padding-left: .2rem; }
+  .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 8px; background: var(--main); }
+  .crumb { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--side-muted); padding-left: 4px; }
+  /* "doc" reads as "Doc", and on its own (no folder) it is not shown at all. */
+  .crumb > span:first-child { text-transform: capitalize; }
+  .crumb:has(#crumbFolder[hidden]) > span:first-child { display: none; }
   .crumb .sep { opacity: .6; }
   /* Nothing after "doc" when the doc is in no folder, so no dangling › */
   .crumb .sep:has(+ [hidden]) { display: none; }
-  #crumbFolder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #crumbFolder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--side-text); }
 
   /* Prose — markdown and plain text — is set the way a writing app sets it:
      a reading font, in a column of a comfortable measure, with the doc's name
@@ -190,23 +249,27 @@
      text may get (Narrow … Full, from the Aa panel). */
   :root { --col: 64rem; --gutter: clamp(2rem, 9cqw, 8rem);
     --writing: "SF Pro Rounded", ui-rounded, "Avenir Next", Nunito, -apple-system, BlinkMacSystemFont, sans-serif; }
-  .head { flex-shrink: 0; width: min(100% - 2 * var(--gutter), var(--col)); margin: 0 auto; padding: 1.8rem 0 .55rem; }
-  .title { display: block; width: 100%; font: 650 28px/1.25 var(--writing); letter-spacing: -.005em; color: var(--side-text);
+  .head { flex-shrink: 0; width: min(100% - 2 * var(--gutter), var(--col)); margin: 0 auto; padding: 28px 0 8px; }
+  .title { display: block; width: 100%; height: 34px; font: 650 28px/34px var(--writing); letter-spacing: -.3px; color: var(--side-text);
     background: none; border: 0; padding: 0; margin: 0; outline: none; text-overflow: ellipsis; }
-  .title::placeholder { color: var(--side-muted); opacity: .55; }
-  body:not(.prose) .head { width: auto; margin: 0; padding: .8rem 1rem .35rem 1.55rem; }
-  body:not(.prose) .title { font-size: 22px; }
+  /* An unnamed note says so quietly, not in the weight of a real title. */
+  .title::placeholder { color: var(--side-muted); opacity: 1; font-weight: 500; }
+  body:not(.prose) .head { width: auto; margin: 0; padding: 12px 16px 6px 24px; }
+  body:not(.prose) .title { height: 24px; font-size: 20px; line-height: 24px; }
   .spring { flex: 1; }
   /* A toolbar button says what it does: an icon and a word, at a size you
      can hit. */
-  .tool { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 34px; height: 34px;
-    padding: 0 .7rem; border-radius: 9px; border: 1px solid transparent; background: none; color: var(--crumb); cursor: pointer;
-    font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
-  .tool:hover { background: var(--btn); color: var(--side-text); }
-  .tool[aria-pressed="true"] { background: var(--active); color: var(--link); }
-  .tool svg { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .size { font-size: 13.5px; color: var(--crumb); min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; }
-  .editwrap { flex: 1; min-height: 0; display: flex; justify-content: center; }
+  .tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 34px; height: 34px;
+    padding: 0 10px; border-radius: 8px; border: 0; background: none; color: var(--crumb); cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none;
+    transition: background-color 120ms ease-out, color 120ms ease-out; }
+  .tool:hover { background: var(--hover); color: var(--side-text); }
+  .tool:active { transform: scale(.98); }
+  .tool[aria-pressed="true"] { background: color-mix(in srgb, var(--link) 14%, var(--main)); color: var(--side-text); }
+  .tool[aria-pressed="true"] svg, .tool[aria-pressed="true"] .aa-g { color: color-mix(in srgb, var(--link) 70%, var(--side-text)); }
+  .tool svg { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .size { font-size: 13px; color: var(--crumb); min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; }
+  .editwrap { flex: 1; min-height: 0; display: flex; justify-content: center; overflow: hidden; }
   #editor { flex: 1; min-height: 0; min-width: 0; }
   /* Once the text has scrolled, its top edge fades softly under the title
      rather than being cut off in the middle of a line. */
@@ -214,52 +277,68 @@
     mask-image: linear-gradient(to bottom, transparent, #000 14px); }
   body.prose .editwrap { padding: 0 var(--gutter); cursor: text; }
   body.prose #editor { flex: 0 1 var(--col); }
-  .statusbar { flex-shrink: 0; display: flex; gap: 1.1rem; align-items: center; height: 30px; padding: 0 .8rem 0 1rem;
-    font-size: 13.5px; color: var(--crumb); border-top: 1px solid var(--line); background: var(--main); font-variant-numeric: tabular-nums; }
+  /* With the comments open the page is narrower; rather than centring the
+     words in what is left (a wide empty gap before the cards), the column
+     moves right by up to half the rail, as far as the margins allow, so the
+     words stay near the middle of the window and close to their comments. */
+  .paper:has(> .rail:not([hidden])) .sheet { --shift: clamp(0px, (100cqw - 2 * var(--gutter) - var(--col)) / 2, 9.5rem); }
+  body.prose .paper:has(> .rail:not([hidden])) .editwrap { padding-left: calc(var(--gutter) + 2 * var(--shift)); }
+  body.prose .paper:has(> .rail:not([hidden])) .head { position: relative; left: var(--shift); }
+  .statusbar { position: relative; z-index: 6; flex-shrink: 0; display: flex; gap: 16px; align-items: center; height: 28px; padding: 0 12px 0 16px;
+    font-size: 12px; color: var(--crumb); border-top: 1px solid var(--line); background: var(--main); font-variant-numeric: tabular-nums; }
   .statusbar .grow { flex: 1; }
-  .status { display: inline-flex; align-items: center; gap: .45rem; margin: 0; }
+  .status { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
   .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
   .status.saving i { background: var(--warn); }
   .status.bad i { background: var(--bad); }
+  .status.new i { background: var(--side-muted); }
   .status.bad { color: var(--bad); }
   /* Line and column are for code. */
   body.prose #sbPos { display: none; }
   /* The language, as VS Code's status bar has it: click it to change it. */
-  .sbsel { width: auto; height: 22px; margin: 0; padding: 0 1.15rem 0 .4rem; font-size: 13.5px; color: inherit;
-    border: 0; border-radius: 4px; background-color: transparent;
+  .sbsel { width: auto; height: 24px; margin: 0; padding: 0 18px 0 6px; font-size: 12px; color: inherit;
+    border: 0; border-radius: 6px; background-color: transparent;
     background-position: calc(100% - 10px) 55%, calc(100% - 6px) 55%; background-size: 4px 4px; }
-  .sbsel:hover { background-color: var(--btn); color: var(--side-text); }
+  .sbsel:hover { background-color: var(--hover); color: var(--side-text); }
 
   /* ---- toolbar: highlight, comments, and one Aa panel for how the page reads ---- */
-  .tool .count { margin-left: 0; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tool .count { margin-left: 0; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .tool .count[hidden] { display: none; }
   #cmBtn { display: inline-flex; align-items: center; }
-  .tool.aa .aa-g { font: 650 15px/1 var(--writing); }
-  .tool .mini-logo { width: 20px; height: 20px; margin: 0 -.1rem 0 -.2rem; }
+  .tool.aa .aa-g { font: 650 14px/1 var(--writing); }
   /* A text button where an icon alone would leave you guessing. */
-  .textbtn { height: 28px; padding: 0 .55rem; border: 0; border-radius: 7px; background: none; cursor: pointer;
-    font: inherit; font-size: 13px; font-weight: 600; color: var(--side-muted); white-space: nowrap; }
-  .textbtn:hover { background: var(--btn); color: var(--side-text); }
-  .fmt { display: inline-flex; align-items: center; gap: .2rem; }
+  .textbtn { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px;
+    background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; color: var(--side-muted); white-space: nowrap;
+    transition: background-color 120ms ease-out, color 120ms ease-out; }
+  .textbtn:hover { background: var(--hover); color: var(--side-text); }
+  .tb-ic { width: 14px; height: 14px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+  .fmt { display: inline-flex; align-items: center; gap: 4px; }
   .popwrap { position: relative; display: inline-flex; }
-  .pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 19rem; padding: .9rem .95rem 1rem;
-    background: var(--field); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 36px rgb(0 0 0 / .16); }
+  .pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 304px; padding: 16px;
+    background: var(--field); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+  html[data-mode="dark"] .pop { background: var(--btn); border-color: var(--line-2, var(--line)); }
   .pop[hidden] { display: none; }
-  .pop-row + .pop-row { margin-top: .9rem; }
-  .pop-l { display: block; margin-bottom: .4rem; font-size: 12px; font-weight: 600; color: var(--side-muted); }
-  .seg { display: flex; padding: 2px; border-radius: 9px; background: var(--btn); }
-  .seg button { flex: 1; min-width: 0; border: 0; background: none; padding: .34rem .2rem; border-radius: 7px; cursor: pointer;
-    font-size: 13px; color: var(--side-muted); }
+  .pop-row + .pop-row { margin-top: 16px; }
+  .pop-l { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--side-muted); }
+  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--btn); }
+  html[data-mode="dark"] .pop .seg { background: color-mix(in srgb, var(--main) 55%, var(--btn)); }
+  .seg button { flex: 1; min-width: 0; height: 28px; border: 0; background: none; padding: 0 4px; border-radius: 7px; cursor: pointer;
+    font-size: 13px; color: var(--side-muted); transition: background-color 120ms ease-out, color 120ms ease-out; }
   .seg button:not([style]) { font-family: inherit; }
   .seg button:hover { color: var(--side-text); }
-  .seg button[aria-pressed="true"] { background: var(--main); color: var(--side-text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
-  .stepper { display: flex; align-items: center; gap: .35rem; }
-  .stepper .tool { min-width: 38px; background: var(--btn); }
+  .seg button[aria-pressed="true"] { background: var(--field); color: var(--side-text); font-weight: 600; box-shadow: var(--shadow-sm); }
+  html[data-mode="dark"] .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--side-text) 14%, var(--btn));
+    color: color-mix(in srgb, var(--side-text) 80%, #fff); }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper .tool { min-width: 40px; height: 34px; background: var(--btn); color: var(--side-text); }
   .stepper .tool:hover { background: var(--btn-hover); }
+  html[data-mode="dark"] .pop .stepper .tool { background: color-mix(in srgb, var(--main) 55%, var(--btn)); }
+  html[data-mode="dark"] .pop .stepper .tool:hover { background: color-mix(in srgb, var(--side-text) 12%, var(--btn)); }
   .stepper .size { flex: 1; font-size: 14px; color: var(--side-text); }
+  #size::after { content: ' px'; color: var(--side-muted); }
 
   /* ---- page + comments rail ---- */
-  .paper { flex: 1; min-height: 0; display: flex; }
+  .paper { position: relative; flex: 1; min-height: 0; display: flex; }
   /* The margins are a share of the page itself (cqw), not of the window: with
      the comments open, the page is narrower, and so are its margins. */
   .sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
@@ -271,7 +350,7 @@
     transition: opacity 250ms ease; }
   .vbar:not(.can) { display: none; }
   .sheet:hover .vbar, .vbar.on, .vbar.drag { opacity: 1; }
-  .vbar i { position: absolute; left: 2px; right: 2px; min-height: 28px; border-radius: 5px; cursor: default;
+  .vbar i { position: absolute; left: 2px; right: 2px; min-height: 28px; border-radius: 999px; cursor: default;
     background: color-mix(in srgb, var(--side-text) 26%, transparent); }
   .vbar i:hover, .vbar.drag i { left: 1px; right: 1px; background: color-mix(in srgb, var(--side-text) 42%, transparent); }
   body:not(.prose) .vbar { display: none; }
@@ -281,7 +360,7 @@
      actions only when you are on one. */
   .rail { flex: 0 0 19rem; position: relative; min-height: 0; background: var(--main); }
   .rail[hidden] { display: none; }
-  .rail-head { display: none; align-items: center; gap: .4rem; padding: 1rem .7rem .7rem 1.1rem;
+  .rail-head { display: none; align-items: center; gap: 6px; padding: 16px 12px 12px 18px;
     font-size: 13px; font-weight: 600; color: var(--side-muted); }
   .rail-head .grow { flex: 1; }
   .rail-n { font-variant-numeric: tabular-nums; }
@@ -290,63 +369,83 @@
      never hidden under Done. */
   .rail-list { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; }
   .cm-live { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-  .cm-card { position: absolute; left: .2rem; right: 1.3rem; margin: 0; padding: .75rem .85rem .6rem; border-radius: 10px; cursor: pointer;
-    background: var(--main); border: 1px solid var(--line); box-shadow: 0 1px 3px rgb(0 0 0 / .06);
-    transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
-  .cm-card:hover { border-color: color-mix(in srgb, var(--link) 35%, var(--line)); }
-  .cm-card.on { z-index: 2; border-color: color-mix(in srgb, var(--link) 70%, transparent); background: color-mix(in srgb, var(--link) 5%, var(--main));
-    box-shadow: 0 8px 26px rgb(0 0 0 / .14); }
-  .cm-card.done { opacity: .55; }
-  .cm-quote { margin: 0 0 .45rem; padding-left: .6rem; border-left: 2px solid color-mix(in srgb, var(--link) 55%, transparent);
+  .cm-card { position: absolute; left: 4px; right: 20px; margin: 0; padding: 12px 14px 10px; border-radius: 12px; cursor: pointer;
+    background: var(--main); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+    transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out; }
+  .cm-card:hover { border-color: var(--accent-line); }
+  .cm-card.on { z-index: 2; border-color: var(--accent-line); background: color-mix(in srgb, var(--link) 5%, var(--main));
+    box-shadow: var(--shadow); }
+  /* Done: a dashed outline and muted words, still fully readable. */
+  .cm-card.done { opacity: 1; background: transparent; box-shadow: none; border-style: dashed; }
+  .cm-card.done :is(.cm-body, .cm-quote) { color: var(--side-muted); }
+  .cm-quote { margin: 0 0 6px; padding-left: 8px; border-left: 2px solid color-mix(in srgb, var(--link) 35%, var(--line));
     font-size: 13px; color: var(--side-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cm-quote.gone { border-left-style: dashed; font-style: italic; }
-  .cm-body { font-size: 14.5px; line-height: 1.5; color: var(--side-text); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .cm-edit { display: block; width: 100%; min-height: 4.5em; resize: vertical; margin: 0; padding: .5rem .6rem;
-    font: inherit; font-size: 14.5px; line-height: 1.45; color: var(--side-text); background: var(--field);
+  .cm-body { font-size: 14px; line-height: 1.5; color: var(--side-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cm-edit { display: block; width: 100%; min-height: 4.5em; resize: vertical; margin: 0; padding: 8px 10px;
+    font: inherit; font-size: 14px; line-height: 1.5; color: var(--side-text); background: var(--field);
     border: 1px solid color-mix(in srgb, var(--link) 50%, var(--field-line)); border-radius: 8px; outline: none; }
-  .cm-hint { margin-top: .35rem; font-size: 12px; color: var(--side-muted); }
-  .cm-meta { display: flex; align-items: center; gap: .1rem; margin-top: .45rem; min-height: 24px; font-size: 12px; color: var(--side-muted); }
+  .cm-edit::placeholder { color: var(--side-muted); opacity: 1; }
+  .cm-hint { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--side-muted); }
+  .cm-hint button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+    background: none; color: var(--side-muted); transition: background-color 120ms ease-out, color 120ms ease-out; }
+  .cm-hint .cm-cancel:hover { background: var(--hover); color: var(--side-text); }
+  .cm-hint .cm-save { background: var(--accent-tint); color: var(--accent-text); }
+  .cm-hint .cm-save:hover { background: color-mix(in srgb, var(--link) 18%, transparent); }
+  .cm-meta { display: flex; align-items: center; gap: 2px; margin-top: 6px; min-height: 28px; font-size: 12px; color: var(--side-muted); }
   .cm-meta .grow { flex: 1; }
-  .cm-meta .acts-r { display: flex; gap: .1rem; opacity: 0; transition: opacity 120ms ease; }
+  .cm-meta .acts-r { display: flex; gap: 2px; opacity: 0; transition: opacity 120ms ease-out; }
   .cm-card:hover .acts-r, .cm-card.on .acts-r, .cm-card:focus-within .acts-r { opacity: 1; }
-  .cm-meta button { height: 26px; padding: 0 .5rem; border: 0; border-radius: 6px; background: none; color: var(--side-muted);
-    cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
-  .cm-meta button:hover { background: var(--btn); color: var(--side-text); }
-  .cm-meta button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .cm-empty { position: absolute; top: 1.4rem; left: .2rem; right: 1.3rem; font-size: 13.5px; line-height: 1.6; color: var(--side-muted); }
-  .cm-empty kbd { font: inherit; font-size: 12px; padding: 0 .3rem; border-radius: 4px; background: var(--btn); color: var(--side-text); }
-  .cm-donesec { flex: none; margin: 0 1.3rem .8rem .2rem; max-height: 45%; overflow-y: auto;
-    background: var(--main); border-top: 1px solid var(--line); padding-top: .5rem; }
+  .cm-meta button { height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--side-muted);
+    cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; transition: background-color 120ms ease-out, color 120ms ease-out; }
+  .cm-meta button:hover { background: var(--hover); color: var(--side-text); }
+  .cm-meta button[data-act="del"]:hover { color: var(--bad); }
+  .cm-meta button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .cm-empty { position: absolute; top: 24px; left: 4px; right: 20px; font-size: 13px; line-height: 1.6; color: var(--side-muted); }
+  .cm-empty kbd { font: inherit; font-size: 12px; padding: 0 6px; border-radius: 6px; background: var(--btn); color: var(--side-text); }
+  .cm-donesec { flex: none; margin: 0 20px 12px 4px; max-height: 45%; overflow-y: auto;
+    background: var(--main); border-top: 1px solid var(--line); padding-top: 8px; }
   /* More cards beside the text on screen than the column can hold: all but
      the one you are on fold to their first lines, until you pick one. */
-  .cm-live .cm-card.tight { padding-bottom: .65rem; }
+  .cm-live .cm-card.tight { padding-bottom: 10px; }
   .cm-live .cm-card.tight .cm-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .cm-live .cm-card.tight .cm-meta { display: none; }
-  .cm-donesec .cm-card { position: static; margin: 0 0 .5rem; box-shadow: none; }
-  .cm-donesec > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--side-muted); list-style: none; padding: .2rem 0 .55rem; }
+  .cm-donesec .cm-card { position: static; margin: 0 0 8px; box-shadow: none; }
+  .cm-donesec > summary { display: flex; align-items: center; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--side-muted);
+    list-style: none; padding: 4px 0 10px; }
+  .cm-donesec > summary:hover { color: var(--side-text); }
   .cm-donesec > summary::-webkit-details-marker { display: none; }
+  /* A small chevron: › closed, ⌄ open. */
+  .cm-donesec > summary::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 0 2px;
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg);
+    transition: transform 150ms ease-out; }
+  .cm-donesec[open] > summary::before { transform: rotate(45deg); }
+  @media (prefers-reduced-motion: reduce) { .cm-donesec > summary::before { transition: none; } }
 
   /* ---- in the text: ==highlights== and commented words ---- */
   /* A marker pen: a soft band of the theme's colour across the lower part of
      the words. The == around it fades back. */
   .monaco-editor .hl { border-radius: 3px;
-    background: linear-gradient(180deg, transparent 32%, color-mix(in srgb, var(--link) 26%, transparent) 32%,
-      color-mix(in srgb, var(--link) 26%, transparent) 94%, transparent 94%); }
+    background: linear-gradient(180deg, transparent 32%, var(--hl) 32%, var(--hl) 94%, transparent 94%); }
   html[data-mode="dark"] .monaco-editor .hl {
-    background: linear-gradient(180deg, transparent 32%, color-mix(in srgb, var(--link) 32%, transparent) 32%,
-      color-mix(in srgb, var(--link) 32%, transparent) 94%, transparent 94%); }
-  /* Struck through: a line across, the words softened but still readable. */
-  .monaco-editor .strike { text-decoration: line-through; text-decoration-thickness: 1.5px;
-    text-decoration-color: color-mix(in srgb, var(--side-text) 75%, transparent); opacity: .55; }
-  /* Commented words: a faint wash and a thin underline, nothing more. */
-  .monaco-editor .cm-anchor { background: color-mix(in srgb, var(--link) 8%, transparent);
-    box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--link) 60%, transparent); cursor: pointer; }
-  .monaco-editor .cm-anchor.on { background: color-mix(in srgb, var(--link) 18%, transparent); }
-  .conflict { flex-shrink: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 0 1rem .4rem;
-    padding: .5rem .75rem; border-radius: 6px; font-size: 14px; background: #fffaf0; color: #7b341e; border: 1px solid #fbd38d; }
-  html[data-mode="dark"] .conflict { background: #3a2a14; color: #fbd38d; border-color: #7b5a1e; }
+    background: linear-gradient(180deg, transparent 32%, var(--hl) 32%, var(--hl) 94%, transparent 94%); }
+  /* Struck through: a line across, the words muted but still readable. */
+  .monaco-editor .strike { text-decoration: line-through; text-decoration-thickness: 1px; opacity: 1;
+    color: var(--side-muted) !important; text-decoration-color: var(--side-muted); }
+  /* Commented words: a thin accent underline, nothing more (a highlight is a
+     band of colour; a comment is a line). */
+  .monaco-editor .cm-anchor { background: none;
+    box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--link) 70%, transparent); cursor: pointer; }
+  .monaco-editor .cm-anchor.on { background: var(--accent-tint); }
+  /* Monaco's own placeholder ("Jot anything down…") is a fixed grey; this is
+     the theme's muted colour, readable on every page. (By id: Monaco's own
+     stylesheet is loaded again after this one.) */
+  #editor .monaco-editor .editorPlaceholder { color: var(--side-muted); }
+  .conflict { flex-shrink: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 16px 6px;
+    padding: 8px 12px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, var(--warn) 10%, var(--main));
+    color: var(--side-text); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); }
   .conflict[hidden] { display: none; }
-  .conflict .btn { font-size: 13px; padding: .3rem .6rem; }
+  .conflict .btn { height: 28px; border-radius: 6px; font-size: 13px; padding: 0 10px; }
 
   /* Sidebar hidden (⌘\), and full screen (⌃⌘F): full screen also hides the
      sidebar and the bar, and sets the text in a comfortable centred column,
@@ -361,11 +460,17 @@
      words (still there for VoiceOver, and in each button's tooltip), so
      nothing in the toolbar runs into anything else. The notes drawer slides
      over the page, so it opens at any width. */
-  @media (max-width: 920px) {
-    .toolbar { gap: .15rem; }
-    .tool { padding: 0 .5rem; }
+  /* First the way back and Full screen drop their words, and the crumb its
+     "Doc ›"; only in a really narrow window do the rest go icon-only. */
+  @media (max-width: 1060px) {
+    #backBtn .lbl, #fsBtn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .crumb > span:first-child, .crumb > span:first-child + .sep { display: none; }
+  }
+  @media (max-width: 760px) {
+    .toolbar { gap: 2px; }
+    .tool { padding: 0 8px; }
     .tool .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .crumb { font-size: 13.5px; }
+    .crumb { font-size: 13px; }
   }
 
   /* Inside the app's Doc tab: the app's own header is right above, so no
@@ -374,22 +479,34 @@
   body:not(.embed) .app-only { display: none; }
 
   /* ---- the right-click menu on a doc ---- */
-  .menu { position: fixed; z-index: 50; min-width: 220px; max-height: 70vh; overflow-y: auto; padding: .3rem; border-radius: 8px;
-    background: var(--field); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .menu { position: fixed; z-index: 50; min-width: 220px; max-height: 70vh; overflow-y: auto; padding: 4px; border-radius: 12px;
+    background: var(--field); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  html[data-mode="dark"] .menu { background: var(--btn); border-color: var(--line-2, var(--line)); }
   .menu[hidden] { display: none; }
-  .menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 1rem;
-    font: inherit; font-size: 15px; color: var(--side-text); background: none; border: 0; border-radius: 5px;
-    padding: .38rem .6rem; cursor: pointer; text-align: left; }
-  .menu button:hover, .menu button:focus-visible { background: var(--link); color: var(--on-accent); outline: none; }
-  .menu button kbd { font: inherit; font-size: 12px; opacity: .65; }
-  .menu hr { border: 0; border-top: 1px solid var(--line); margin: .3rem .2rem; }
-  .menu .menu-h { padding: .3rem .6rem .25rem; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  .menu button { display: flex; width: 100%; height: 32px; align-items: center; justify-content: space-between; gap: 16px;
+    font: inherit; font-size: 14px; color: var(--side-text); background: none; border: 0; border-radius: 6px;
+    padding: 0 10px; cursor: pointer; text-align: left; }
+  .menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--link) 10%, var(--field)); color: var(--side-text); outline: none; }
+  html[data-mode="dark"] .menu button:hover, html[data-mode="dark"] .menu button:focus-visible { background: color-mix(in srgb, var(--link) 10%, var(--btn)); }
+  .menu button kbd { display: inline-flex; align-items: center; font: inherit; font-size: 12px; color: var(--side-muted); }
+  .menu button kbd svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+  .menu .menu-h { padding: 6px 10px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
     color: var(--side-muted); }
-  .menu .danger { color: var(--bad); }
-  .toast { position: fixed; z-index: 60; left: 50%; bottom: 36px; transform: translateX(-50%); display: flex; gap: .8rem;
-    align-items: center; padding: .5rem .9rem; border-radius: 8px; font-size: 14px; background: var(--side-text); color: var(--main); }
+  /* Danger rows: the theme's danger colour, a step towards the text so it
+     reads on the menu in every theme; a faint danger wash on hover. */
+  .menu .danger, .menu button.danger, .menu .danger:hover { color: var(--danger-text); }
+  .menu button.danger:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--danger, var(--bad)) 8%, var(--field)); }
+  html[data-mode="dark"] .menu button.danger:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--danger, var(--bad)) 8%, var(--btn)); }
+  .toast { position: fixed; z-index: 60; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 10px;
+    align-items: center; height: 40px; padding: 0 6px 0 14px; border-radius: 12px; font-size: 13px;
+    background: var(--field); color: var(--side-text); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  html[data-mode="dark"] .toast { background: var(--btn); border-color: var(--line-2, var(--line)); }
   .toast[hidden] { display: none; }
-  .toast button { font: inherit; font-weight: 700; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
+  .toast:has(> button[hidden]) { padding-right: 14px; }
+  .toast button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer;
+    text-decoration: none; background: var(--accent-tint); color: var(--accent-text); }
+  .toast button:hover { background: color-mix(in srgb, var(--link) 18%, transparent); }
 </style>
 </head>
 <body>
@@ -404,7 +521,7 @@
       <div class="row" id="allHead">
         <h2 id="docsLabel">All notes</h2>
         <div class="acts">
-          <button class="textbtn" id="newFolder" type="button" title="New folder">+ Folder</button>
+          <button class="textbtn" id="newFolder" type="button" title="New folder"><svg viewBox="0 0 24 24" aria-hidden="true" class="tb-ic"><path d="M12 5v14M5 12h14"/></svg>Folder</button>
           <button class="textbtn" id="collapseAll" type="button" title="Close every folder">Collapse</button>
         </div>
       </div>
@@ -419,26 +536,26 @@
 
     <h2>Shortcuts</h2>
     <dl class="keys">
-      <dt>⇧⌘H</dt><dd>Highlight the selected words (again to take it off)</dd>
-      <dt>⇧⌘X</dt><dd>Strike through the selected words (again to take it off)</dd>
-      <dt>⌥⌘M</dt><dd>Comment on the selected words</dd>
-      <dt>⌘S</dt><dd>Save now</dd>
-      <dt>⌘\</dt><dd>Hide or show this sidebar</dd>
+      <dt>⇧⌘H</dt><dd>Highlight</dd>
+      <dt>⇧⌘X</dt><dd>Strike through</dd>
+      <dt>⌥⌘M</dt><dd>Comment</dd>
+      <dt>⌘S</dt><dd>Save</dd>
+      <dt>⌘\</dt><dd>Show notes</dd>
       <dt>⌃⌘F</dt><dd>Full screen</dd>
       <dt>⌘= ⌘− ⌘0</dt><dd>Text size</dd>
-      <dt>F1</dt><dd>Every editor command</dd>
-      <dt>Right-click</dt><dd>On a doc: rename, pin, move, duplicate, archive…</dd>
-      <dt>Drag</dt><dd>A doc onto a folder to file it</dd>
-      <dt>F2</dt><dd>On a folder: rename it</dd>
-      <dt>← →</dt><dd>On a folder: close or open it</dd>
+      <dt>F1</dt><dd>All commands</dd>
+      <dt>Right-click</dt><dd>Note menu</dd>
+      <dt>Drag</dt><dd>File in folder</dd>
+      <dt>F2</dt><dd>Rename folder</dd>
+      <dt>← →</dt><dd>Open / close folder</dd>
     </dl>
 
     <h2>About</h2>
     <div class="about">
       <p><b>Doc</b> is a plain editor for your Task Notes docs.</p>
-      <p>Everything you write is saved in Task Notes on this Mac, and never leaves it — there is no sharing and no account.</p>
+      <p>Everything you write stays on this Mac.</p>
       <p class="web-only">The same docs are in the app, under <a href="/" id="openApp">Doc</a>.</p>
-      <p class="app-only"><button class="linkbtn" id="openBrowser" type="button">Open this doc in your browser ↗</button></p>
+      <p class="app-only"><button class="linkbtn" id="openBrowser" type="button">Open this doc in your browser<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/></svg></button></p>
     </div>
     </div>
     </details>
@@ -447,7 +564,7 @@
   <main class="main">
     <div class="toolbar" role="toolbar" aria-label="Doc">
       <a class="tool" id="backBtn" href="/" title="Back to Task Notes" aria-label="Back to Task Notes">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><img class="mini-logo" src="/logo.svg" alt="" width="20" height="20" /><span class="lbl">Task Notes</span></a>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><span class="lbl">Task Notes</span></a>
       <button class="tool" id="sideBtn" type="button" aria-pressed="false" aria-keyshortcuts="Meta+Backslash" aria-label="Notes" title="Open the notes list (⌘\)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 4.5v15"/></svg><span class="lbl">Notes</span>
       </button>
@@ -1339,7 +1456,7 @@
     history.replaceState(null, '', location.pathname + location.search);
     paintTitle(); paintCounts();
     placeHighlights([]); placeComments([]); resetMarkHistory();
-    status('New — saved once you type');
+    status('New — saved once you type', 'new');
     editor.focus();
   }
   // Going to another doc. One at a time and in order, and only once whatever
@@ -1370,16 +1487,19 @@
   const menu = $('menu');
   let menuReturn = null, menuAt = { x: 0, y: 0 };
   const inWeb = (id) => location.origin + '/pad#' + encodeURIComponent(id);
+  // Small line icons at the end of a row: "opens elsewhere" and "more inside".
+  const MI_OUT = '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/></svg>';
+  const MI_SUB = '<svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg>';
   function menuItems(d) {
     return [
       ['Open', () => { location.hash = encodeURIComponent(d.id); }],
       [EMBED ? 'Open in browser' : 'Open in new tab', () => {
         if (EMBED) tell('tn:open-browser', d.id); else window.open(inWeb(d.id), '_blank', 'noopener');
-      }, '↗'],
+      }, MI_OUT],
       null,
       ['Rename…', () => renameDoc(d)],
       [d.pinned ? 'Unpin' : 'Pin to top', () => pinDoc(d)],
-      ['Move to…', () => openMenu(moveItems(d), menuAt.x, menuAt.y, menuReturn, 'Move to', 'Move to'), '›'],
+      ['Move to…', () => openMenu(moveItems(d), menuAt.x, menuAt.y, menuReturn, 'Move to', 'Move to'), MI_SUB],
       ['Duplicate', () => duplicateDoc(d)],
       ['Copy link', () => copyLink(d)],
       null,
@@ -1410,7 +1530,7 @@
       [open ? 'Collapse' : 'Expand', () => setOpen(name, !open)],
       null,
       ['Rename…', () => editFolderName(name), 'F2'],
-      ['Move to…', () => openMenu(folderMoveItems(name), menuAt.x, menuAt.y, menuReturn, 'Move to', 'Move to'), '›'],
+      ['Move to…', () => openMenu(folderMoveItems(name), menuAt.x, menuAt.y, menuReturn, 'Move to', 'Move to'), MI_SUB],
       ['Delete folder', () => deleteFolder(name), '', 'danger'],
     ];
   }
@@ -2361,7 +2481,8 @@
       + (c.gone ? 'The words it was on were deleted' : esc(c.quote || '')) + '</div>'
       + (editing
         ? '<textarea class="cm-edit" placeholder="Add a comment" aria-label="Comment">' + esc(c.body || '') + '</textarea>'
-          + '<div class="cm-hint">Enter to save · Shift+Enter for a new line · Esc to cancel</div>'
+          + '<div class="cm-hint"><button type="button" class="cm-cancel" title="Cancel (Esc)">Cancel</button>'
+          + '<button type="button" class="cm-save" title="Save (Enter · Shift+Enter for a new line)">Save</button></div>'
         : '<div class="cm-body">' + esc(c.body) + '</div>'
           + '<div class="cm-meta"><span>' + ago(c.at) + '</span><span class="grow"></span><span class="acts-r">'
           + (c.done ? iconBtn('reopen', 'Reopen') : iconBtn('done', 'Done') + iconBtn('edit', 'Edit'))
@@ -2393,7 +2514,18 @@
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); }
         else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
       };
-      ta.onblur = () => finish(true);
+      // Cancel and Save: pressing them must not blur the box first (a blur
+      // saves), and the click is theirs alone, not the card's. Tabbing to
+      // them is not leaving either; leaving them for anywhere else is.
+      const hint = ta.parentNode.querySelector('.cm-hint');
+      const inHint = (el) => !!(hint && el && hint.contains(el));
+      ta.onblur = (e) => { if (!inHint(e.relatedTarget)) finish(true); };
+      if (hint) {
+        hint.addEventListener('focusout', (e) => { if (e.relatedTarget !== ta && !inHint(e.relatedTarget)) finish(true); });
+        hint.onmousedown = (e) => e.preventDefault();
+        hint.querySelector('.cm-cancel').onclick = (e) => { e.stopPropagation(); finish(false); };
+        hint.querySelector('.cm-save').onclick = (e) => { e.stopPropagation(); finish(true); };
+      }
     }
   }
   const byId = (id) => comments.find((c) => c.id === id);
