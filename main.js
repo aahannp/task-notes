@@ -2,7 +2,6 @@
 // plus a small always-on-top Focus companion window (switched off now that
 // Focus is gone from the app; see focusShellOn).
 const { app, BrowserWindow, shell, ipcMain, screen, globalShortcut, Notification, dialog, Tray, nativeImage, nativeTheme, Menu } = require('electron');
-const https = require('https');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
@@ -21,8 +20,14 @@ if (!process.env.TASKNOTES_DATA) {
 const trust = require('./trust');
 trust.install();
 
+// A separate profile (window state, page preferences) for the updater's
+// end-to-end test, so a test copy never shares one with the real app.
+if (process.env.TN_PROFILE) app.setPath('userData', process.env.TN_PROFILE);
+
 const server = require('./server');
 const sync = require('./sync/git');
+const { Updater, download, allowedUrl } = require('./updater');
+let updater = null;
 const SYNC_EVERY_MS = 5 * 60 * 1000;
 let syncTimer = null;
 let quitting = false;
@@ -524,6 +529,7 @@ app.whenReady().then(async () => {
     // removed on quit, so a stale file means "not running".
     if (server.writePortFile) server.writePortFile(appPort);
     createWindow(appPort);
+    startUpdater();
     if (focusShellOn()) createTray();
     clearInterval(syncTimer);
     syncTimer = setInterval(() => { if (!quitting) sync.syncNow('timer'); }, SYNC_EVERY_MS);
@@ -556,9 +562,107 @@ app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} });
 app.on('will-quit', () => { clearInterval(trayDiskTimer); clearInterval(trayTimer); if (tray && !tray.isDestroyed()) tray.destroy(); tray = null; });
 
 app.on('before-quit', saveMiniState);
-// Downloading the new build, and then getting out of the way. An unsigned app
-// cannot replace itself on disk while it is running, so this stops at "here it
-// is, in Finder" rather than pretending it can install anything.
+
+// --- Updates ---------------------------------------------------------------
+// An installed copy keeps itself current (see updater.js): a newer release is
+// fetched and checked in the background, and swapped in when the app quits or
+// "Restart to update" is clicked. A copy that cannot replace itself — run from
+// source, from the disk image, or from a folder it cannot write to — falls
+// back to downloading the disk image for you (update:download, below).
+function startUpdater() {
+  if (updater || !app.isPackaged || typeof server.latestRelease !== 'function') return;
+  try {
+    updater = new Updater({ app, fetchLatest: server.latestRelease, repo: server.APP_REPO });
+  } catch (e) {
+    console.warn('Updater unavailable:', e.message);
+    return;
+  }
+  updater.on('state', (st) => {
+    if (win && !win.isDestroyed()) win.webContents.send('update:state', st);
+  });
+  updater.start().catch((e) => console.warn('Updater:', e.message));
+}
+// The bridge is loaded into every window, so these answer only the app's own
+// page — and installing or moving the app only to the main window.
+function appOrigin() { return 'http://127.0.0.1:' + appPort; }
+function fromApp(evt, mainOnly) {
+  try {
+    if (mainOnly && !(win && !win.isDestroyed() && evt.sender === win.webContents)) return false;
+    return new URL(evt.senderFrame.url).origin === appOrigin();
+  } catch { return false; }
+}
+ipcMain.handle('update:get', (evt) => {
+  if (!fromApp(evt)) return null;
+  return updater ? updater.snapshot()
+    : { phase: 'idle', current: app.getVersion(), problem: app.isPackaged ? 'bundle' : 'source' };
+});
+ipcMain.handle('update:check', (evt) => (fromApp(evt) && updater ? updater.check(true) : null));
+// The swap itself starts once the quit can no longer be called off (see
+// handOffUpdate); this only asks for the app to be reopened afterwards.
+ipcMain.handle('update:install', (evt) => {
+  if (!fromApp(evt, true) || !updater || !updater.ready) return { ok: false };
+  updater.wantRelaunch();
+  // After this reply has gone back, so the page is not left waiting on it.
+  setTimeout(() => app.quit(), 50);
+  return { ok: true };
+});
+// Opened from the disk image (or a copy macOS is keeping read-only): move it
+// to Applications, where it can update itself. Electron does the move and
+// reopens the app; this only decides what happens if one is already there.
+ipcMain.handle('update:move', (evt) => {
+  if (!fromApp(evt, true) || !app.isPackaged || typeof app.moveToApplicationsFolder !== 'function') return { ok: false };
+  try {
+    const ok = app.moveToApplicationsFolder({
+      conflictHandler: (kind) => {
+        if (kind === 'existsAndRunning') {
+          dialog.showMessageBoxSync(win, {
+            type: 'info', message: 'Task Notes is already open from Applications.',
+            detail: 'Quit that copy first, then try again.', buttons: ['OK'],
+          });
+          return false;
+        }
+        return dialog.showMessageBoxSync(win, {
+          type: 'question', message: 'Replace the Task Notes in Applications with this one?',
+          detail: 'Your notes are not affected; they live outside the app.',
+          buttons: ['Replace', 'Cancel'], defaultId: 0, cancelId: 1,
+        }) === 0;
+      },
+    });
+    return { ok };
+  } catch (e) {
+    return { ok: false, error: String(e.message || e) };
+  }
+});
+// Quitting is when an update that is ready goes in — but only once the quit
+// is certain. before-quit is too early: a page with unsaved text can still
+// call the quit off. So it is will-quit, or, when the sync below takes the
+// quit over and ends it with app.exit (which skips will-quit), just before
+// that. The swap waits for this process to be gone, so the push comes first.
+function handOffUpdate() {
+  if (!updater) return;
+  try { updater.onQuit(); } catch (e) { console.warn('Updater:', e.message); }
+}
+app.on('will-quit', handOffUpdate);
+
+// A window never leaves the app's own pages: a link dropped on it would take
+// the bridge (window.tn) along to whatever site it pointed at. What the pages
+// do open this way — mail links, System Settings for calendar access, a web
+// link — goes to the Mac instead, as links opened in a new window already do
+// (setWindowOpenHandler). Anything else (a dropped file, an odd scheme) goes
+// nowhere.
+const EXTERNAL = /^(https?|mailto|x-apple\.systempreferences):$/i;
+app.on('web-contents-created', (_e, wc) => {
+  if (!wc || typeof wc.on !== 'function') return;
+  wc.on('will-navigate', (ev, url) => {
+    let u = null;
+    try { u = new URL(url); } catch {}
+    if (u && u.origin === appOrigin()) return;
+    ev.preventDefault();
+    if (u && EXTERNAL.test(u.protocol)) shell.openExternal(url);
+  });
+});
+
+// The fallback: download the disk image and get out of the way.
 // Every release lands under a new filename, so Downloads quietly fills up
 // with old disk images. Unless asked to keep them, the earlier ones go once
 // the new one is safely on disk — to the Trash, never unlinked, so getting
@@ -583,48 +687,29 @@ async function tidyOldDownloads(dir, keepPath) {
 }
 
 ipcMain.handle('update:download', async (evt, payload) => {
+  if (!fromApp(evt, true)) return { ok: false, error: 'not from the app' };
   const url = payload && payload.url;
-  const name = (payload && payload.name) || 'Task Notes.dmg';
-  if (!/^https:\/\/github\.com\/|^https:\/\/objects\.githubusercontent\.com\//.test(String(url || ''))) {
-    return { ok: false, error: 'refusing to download from an unexpected host' };
+  // A file name, never a path: nothing lands outside Downloads.
+  const name = path.basename(String((payload && payload.name) || 'Task Notes.dmg')) || 'Task Notes.dmg';
+  if (!/\.dmg$/i.test(name)) return { ok: false, error: 'not a disk image' };
+  if (!allowedUrl(url, server.APP_REPO)) {
+    return { ok: false, error: 'refusing to download from an unexpected address' };
   }
   const dest = path.join(app.getPath('downloads'), name);
+  // The renderer cannot see the socket, so the shell reports progress.
+  const send = (received, total, done) => {
+    try {
+      if (!evt.sender.isDestroyed()) evt.sender.send('update:progress', { received, total, done: !!done });
+    } catch {}
+  };
+  let got = { size: 0 };
   try {
-    await new Promise((resolve, reject) => {
-      const get = (u, hops) => {
-        if (hops > 5) return reject(new Error('too many redirects'));
-        https.get(u, { headers: { 'User-Agent': 'task-notes/' + app.getVersion() } }, (r) => {
-          if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
-            r.resume();
-            return get(r.headers.location, hops + 1);
-          }
-          if (r.statusCode !== 200) { r.resume(); return reject(new Error('HTTP ' + r.statusCode)); }
-          // The renderer cannot see the socket, so the shell reports progress.
-          // Throttled: 20 MB arrives as thousands of chunks and a bar only
-          // needs to move a few times a second.
-          const total = Number(r.headers['content-length'] || 0);
-          const send = (received, done) => {
-            try {
-              if (!evt.sender.isDestroyed()) evt.sender.send('update:progress', { received, total, done: !!done });
-            } catch {}
-          };
-          let got = 0, last = 0;
-          send(0, false);
-          r.on('data', (c) => {
-            got += c.length;
-            const now = Date.now();
-            if (now - last < 120) return;
-            last = now;
-            send(got, false);
-          });
-          const out = fs.createWriteStream(dest);
-          r.pipe(out);
-          out.on('finish', () => out.close(() => { send(got, true); resolve(); }));
-          out.on('error', reject);
-        }).on('error', reject);
-      };
-      get(url, 0);
+    send(0, 0, false);
+    got = await download(url, dest, {
+      userAgent: 'task-notes/' + app.getVersion(),
+      onProgress: (received, total) => send(received, total, false),
     });
+    send(got.size, got.size, true);
   } catch (e) {
     return { ok: false, error: String(e.message || e) };
   }
@@ -659,7 +744,7 @@ app.on('before-quit', (e) => {
   quitting = true;
   e.preventDefault();
   clearInterval(syncTimer);
-  const done = () => app.exit(0);
+  const done = () => { handOffUpdate(); app.exit(0); };
   Promise.race([
     sync.syncNow('quit'),
     new Promise((r) => setTimeout(r, 6000)),      // never hold the app hostage

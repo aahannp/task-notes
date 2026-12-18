@@ -38,9 +38,20 @@ contextBridge.exposeInMainWorld('tn', {
   notify: (payload) => ipcRenderer.send('notify', payload),
   onNotifyOpen: (cb) => ipcRenderer.on('notify:open', (_e, p) => cb(p)),
 
-  // Fetching a newer build. The shell does it because the renderer cannot
-  // write to disk, and it stops at revealing the file — an unsigned app cannot
-  // replace itself while it is running.
+  // Updates. An installed copy updates itself (see updater.js): these read
+  // where that has got to and act on it.
+  updateState: () => ipcRenderer.invoke('update:get'),
+  checkForUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  moveToApplications: () => ipcRenderer.invoke('update:move'),
+  // Returns an unsubscribe, like onUpdateProgress.
+  onUpdateState: (cb) => {
+    const h = (_e, s) => cb(s);
+    ipcRenderer.on('update:state', h);
+    return () => ipcRenderer.removeListener('update:state', h);
+  },
+  // The fallback for a copy that cannot replace itself: fetch the disk image
+  // into Downloads and reveal it.
   downloadUpdate: (payload) => ipcRenderer.invoke('update:download', payload),
   // Byte counts while that download runs. Returns an unsubscribe — the panel
   // is opened and closed repeatedly and listeners must not pile up.

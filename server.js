@@ -166,6 +166,80 @@ function isNewer(a, b) {
   }
   return false;
 }
+// Release notes go to the Version panel. Long ones are cut at a line break,
+// never mid-word or mid-markdown, and say that they were cut.
+function trimNotes(body, max = 4000) {
+  const s = String(body || '').replace(/\r\n?/g, '\n').trim();
+  if (s.length <= max) return s;
+  const cut = s.lastIndexOf('\n', max);
+  return s.slice(0, cut > max / 2 ? cut : max).trimEnd() + '\n\n\u2026';
+}
+// The disk image for this Mac: one built for its chip when the release has
+// several, otherwise the only one there is.
+function pickDmg(assets, arch = process.arch) {
+  const dmgs = (assets || []).filter((x) => x && /\.dmg$/i.test(x.name || ''));
+  const arm = (x) => /arm64|aarch64/i.test(x.name);
+  return (arch === 'arm64' ? dmgs.find(arm) : dmgs.find((x) => !arm(x))) || dmgs[0] || null;
+}
+
+// Where the latest release is read from. TN_UPDATE_FEED stands in for GitHub
+// in the updater's end-to-end test; only a local address is taken.
+function releaseFeed() {
+  const f = process.env.TN_UPDATE_FEED;
+  if (f && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(f)) return new URL(f);
+  return new URL('https://api.github.com/repos/' + APP_REPO + '/releases/latest');
+}
+
+// The newest release, as the Version panel and the updater both see it.
+// Cached for ten minutes: a version check is not worth a round trip every time
+// a panel opens, and GitHub rate-limits anonymous callers. Never rejects; a
+// failure comes back as { error }.
+function latestRelease(force) {
+  const current = APP_VERSION;
+  if (!force && updateCache.at && Date.now() - updateCache.at < 10 * 60 * 1000) {
+    return Promise.resolve(Object.assign({ current }, updateCache.value));
+  }
+  const feed = releaseFeed();
+  const lib = feed.protocol === 'http:' ? require('http') : https;
+  return new Promise((resolve) => {
+    const req = lib.get(feed, {
+      headers: { 'User-Agent': 'task-notes/' + current, Accept: 'application/vnd.github+json' },
+      timeout: 15000,
+    }, (r) => {
+      let d = '';
+      r.setEncoding('utf8');
+      r.on('data', (c) => (d += c));
+      r.on('end', () => {
+        let j = null;
+        try { j = JSON.parse(d); } catch {}
+        if (r.statusCode === 404) {
+          const val = { latest: null, newer: false, none: true };
+          updateCache = { at: Date.now(), value: val };
+          return resolve(Object.assign({ current }, val));
+        }
+        // A rate limit or an outage is an error, not "nothing released".
+        if (r.statusCode >= 400 || !j || !j.tag_name) {
+          return resolve({ current, error: (j && j.message) || ('HTTP ' + r.statusCode) });
+        }
+        const dmg = pickDmg(j.assets);
+        const digest = dmg && /^sha256:[0-9a-f]{64}$/i.test(dmg.digest || '') ? dmg.digest.toLowerCase() : null;
+        const val = {
+          latest: j.tag_name,
+          newer: isNewer(j.tag_name, current),
+          notes: trimNotes(j.body),
+          page: j.html_url,
+          publishedAt: j.published_at,
+          asset: dmg ? { name: dmg.name, url: dmg.browser_download_url, size: dmg.size, digest } : null,
+        };
+        updateCache = { at: Date.now(), value: val };
+        resolve(Object.assign({ current }, val));
+      });
+      r.on('error', (e) => resolve({ current, error: String(e.message || e), trust: trust.status() }));
+    });
+    req.on('timeout', () => req.destroy(new Error('timed out')));
+    req.on('error', (e) => resolve({ current, error: String(e.message || e), trust: trust.status() }));
+  });
+}
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -2071,46 +2145,11 @@ const server = http.createServer((req, res) => {
     return res.end('Method not allowed');
   }
 
-  // Is there a newer build? Checked against the releases on the app's own repo.
-  // The answer is cached for ten minutes: a version check is not worth a round
-  // trip every time a panel opens, and GitHub rate-limits anonymous callers.
+  // Is there a newer build? Checked against the releases on the app's own repo
+  // (see latestRelease, which the app's updater shares).
   if (u.pathname === '/api/update' && req.method === 'GET') {
-    const current = APP_VERSION;
-    if (updateCache.at && Date.now() - updateCache.at < 10 * 60 * 1000 && !u.searchParams.get('force')) {
-      return sendJSON(res, 200, Object.assign({ current }, updateCache.value));
-    }
-    return https.get({
-      hostname: 'api.github.com', path: '/repos/' + APP_REPO + '/releases/latest',
-      headers: { 'User-Agent': 'task-notes/' + current, Accept: 'application/vnd.github+json' },
-    }, (r) => {
-      let d = '';
-      r.on('data', (c) => (d += c));
-      r.on('end', () => {
-        let j = null;
-        try { j = JSON.parse(d); } catch {}
-        if (r.statusCode === 404 || !j || !j.tag_name) {
-          const val = { latest: null, newer: false, none: true };
-          updateCache = { at: Date.now(), value: val };
-          return sendJSON(res, 200, Object.assign({ current }, val));
-        }
-        if (r.statusCode >= 400) {
-          return sendJSON(res, 200, { current, error: (j && j.message) || ('HTTP ' + r.statusCode) });
-        }
-        const dmg = (j.assets || []).find((x) => /\.dmg$/i.test(x.name || ''));
-        const val = {
-          latest: j.tag_name,
-          newer: isNewer(j.tag_name, current),
-          notes: String(j.body || '').slice(0, 1200),
-          page: j.html_url,
-          publishedAt: j.published_at,
-          asset: dmg ? { name: dmg.name, url: dmg.browser_download_url, size: dmg.size } : null,
-        };
-        updateCache = { at: Date.now(), value: val };
-        sendJSON(res, 200, Object.assign({ current }, val));
-      });
-    }).on('error', (e) => sendJSON(res, 200, {
-      current, error: String(e.message || e), trust: trust.status(),
-    }));
+    return latestRelease(!!u.searchParams.get('force'))
+      .then((val) => sendJSON(res, 200, val));
   }
 
   // Data sync state, and a way to ask for one now.
@@ -2242,3 +2281,8 @@ if (require.main === module) {
 module.exports = server;
 module.exports.writePortFile = writePortFile;
 module.exports.clearPortFile = clearPortFile;
+module.exports.trimNotes = trimNotes;
+module.exports.latestRelease = latestRelease;
+module.exports.pickDmg = pickDmg;
+module.exports.isNewer = isNewer;
+module.exports.APP_REPO = APP_REPO;

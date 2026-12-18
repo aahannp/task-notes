@@ -346,6 +346,16 @@ So the equaliser holds a static spread at rest and only animates while the point
 
 <br>
 
+## Install
+
+On a Mac, in Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/aahannp/task-notes/main/install.sh | bash
+```
+
+That fetches the latest release, checks it against GitHub's SHA-256 for the file, and puts Task Notes in Applications. The app is not signed, and a disk image downloaded in a browser gets quarantined, which makes macOS refuse to open it; `install.sh` fetches with `curl`, which does not. Run it again any time to reinstall. Your notes are not touched: they live in `~/task-notes/data`, outside the app.
+
 ## Running it
 
 Requires Node.js. There are no dependencies to install — the server uses only Node's standard library.
@@ -363,7 +373,7 @@ npm install
 npm run dist
 ```
 
-That produces `dist-app/Task Notes-<version>-arm64.dmg`. The build is unsigned, so the first launch needs right-click → Open.
+That produces `dist-app/Task Notes-<version>-arm64.dmg`. The build is unsigned: a copy downloaded in a browser has to be allowed once in System Settings → Privacy & Security, which `install.sh` avoids.
 
 <br>
 
@@ -480,9 +490,11 @@ Every record now carries `updatedAt`, stamped server-side by comparing against w
 
 ## Updating
 
-The version chip in the header checks this repo's releases. It turns amber when there is a newer one, shows the notes, and downloads the `.dmg` into your Downloads folder and reveals it in Finder.
+An installed copy keeps itself up to date (`updater.js`). A few times a day it checks this repo's latest release; when there is a newer one it downloads the `.dmg` in the background into the app's own folder, checks it against GitHub's SHA-256 for the file, copies the app out of it and checks that it really is Task Notes and the version promised. Then a **Restart to update** chip appears in the header.
 
-It stops there on purpose. An unsigned app cannot replace itself on disk while it is running, so it tells you what to do — drag it to Applications and reopen — rather than pretending to install something and leaving you with two copies and no idea which one is open. Your data is untouched either way; it lives outside the app.
+The new version goes in when you quit, or straight away from **Restart now** in the Version panel. The stock updaters for Electron refuse an unsigned app, so this does it the plain way: a small script waits for the app to be gone (after it has pushed your notes), renames the old app out of Applications and the new one in — two renames on one disk — and puts the old one back if the second fails. The next launch says *Updated to …* once.
+
+A copy that cannot replace itself — run from source, straight from the disk image, or from a folder it cannot write to — says why in the Version panel and falls back to downloading the `.dmg` into Downloads (with **Move to Applications** when it is running from the disk image). Your data is untouched either way; it lives outside the app.
 
 <br>
 

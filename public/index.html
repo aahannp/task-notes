@@ -1484,9 +1484,21 @@
   .wr-hero-n b { display: block; font-size: 27px; font-weight: 750; letter-spacing: -.9px; }
   .wr-hero-n span { font-size: 12px; color: var(--muted); }
   .mcp-pill.new { color: var(--c-f5a623); border-color: rgba(245,166,35,.45); }
-  .upd-notes { font-size: 12.5px; line-height: 1.6; color: var(--muted); white-space: pre-wrap;
-    background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm);
-    padding: 12px 14px; margin-top: 12px; max-height: 240px; overflow-y: auto; }
+  .upd-ver { font-size: 16px; font-weight: 650; color: var(--text); }
+  .upd-line { font-size: 13.5px; line-height: 1.5; color: var(--muted); margin-top: 4px; max-width: 60ch; }
+  .upd-line code { font: 400 12px/1.4 var(--mono); }
+  .upd-bar { margin-top: 14px; height: 6px; }
+  .upd-notes-h { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 8px; }
+  .upd-notes { font-size: 14px; line-height: 1.55; color: var(--text);
+    background: var(--panel-2); border-radius: var(--r-md, 12px);
+    padding: 4px 18px 14px; max-height: min(46vh, 360px); overflow-y: auto; overscroll-behavior: contain; }
+  .upd-notes h4 { font-size: 14px; font-weight: 650; color: var(--text); margin: 14px 0 4px; }
+  .upd-notes p { margin: 10px 0 0; color: var(--muted); }
+  .upd-notes ul, .upd-notes ol { margin: 0; padding-left: 20px; }
+  .upd-notes li { margin: 5px 0 0; color: var(--text); }
+  .upd-notes li::marker { color: var(--muted); }
+  .upd-notes strong { font-weight: 650; }
+  .upd-notes code { font: 400 12.5px/1.4 var(--mono); background: var(--panel); padding: 1px 5px; border-radius: 5px; }
   .tm-park { background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
     font-family: inherit; font-size: 12.5px; font-weight: 600; padding: 9px 14px;
     border-radius: var(--r-sm); cursor: pointer; transition: .15s; margin-left: 8px; }
@@ -10858,14 +10870,16 @@ if ($('#settingsBtn')) {
 }
 
 // =====================================================================
-// VERSION — is there a newer build, and fetching it.
+// VERSION — is there a newer build, and getting it.
 //
-// It stops at "here it is, in Finder". An unsigned app cannot replace itself
-// on disk while it is running, and pretending otherwise would be the kind of
-// half-working update that leaves you with two copies and no idea which one
-// you are looking at.
+// An installed copy updates itself (updater.js in the shell): a new release is
+// downloaded and checked in the background, and goes in when the app quits or
+// "Restart now" is clicked. updState is where that has got to. A copy that
+// cannot replace itself (run from source, from the disk image, from a folder
+// it cannot write to) falls back to downloading the disk image into Downloads.
 // =====================================================================
-let updData = null;
+let updData = null;    // the latest release, from /api/update
+let updState = null;   // the shell's updater, when this copy has one
 
 async function fetchUpdate(force) {
   try { updData = await (await fetch('/api/update' + (force ? '?force=1' : ''))).json(); } catch { updData = null; }
@@ -10893,16 +10907,27 @@ function explainNetError(d) {
   return 'Could not reach GitHub: <code>' + escapeHtml(e) + '</code>';
 }
 
+// The updater does its work quietly; the pill only appears when there is
+// something to do: restart into a version that is ready, or fetch one by hand
+// when this copy cannot update itself.
+function updAuto() { return !!(updState && !updState.problem); }
 function renderVerPill() {
   const pill = $('#verPill');
   if (!pill) return;
-  const d = updData;
-  // Only there when there is something to do about it.
-  pill.hidden = !(d && d.newer);
-  if (!d || !d.newer) return;
-  pill.textContent = 'Update available';
+  const s = updState, d = updData;
+  let label = '', title = '';
+  if (s && s.phase === 'ready') {
+    label = 'Restart to update';
+    title = 'Version ' + s.version + ' is ready; it goes in when Task Notes restarts';
+  } else if (d && d.newer && (!updAuto() || s.phase === 'error')) {
+    label = 'Update available';
+    title = 'Version ' + updV(d.latest) + ' is available (you have ' + d.current + ')';
+  }
+  pill.hidden = !label;
+  if (!label) return;
+  pill.textContent = label;
   pill.className = 'mcp-pill new';
-  pill.title = 'Version ' + d.latest + ' is available (you have ' + d.current + ')';
+  pill.title = title;
 }
 
 // A download with no feedback is indistinguishable from a hung one. The shell
@@ -10961,50 +10986,171 @@ function updProgress(expect) {
   };
 }
 
+// Release notes arrive as GitHub markdown. Shown raw they read as `**` and
+// `- ` noise, so this draws the small part of markdown release notes use:
+// headings (`## x`, or a line that is only `**x**`), bullet and numbered
+// lists, paragraphs, **bold**, *italic*, `code` and [links](…) as their text.
+// Everything is escaped first; only fixed tags are added after.
+function updInline(s) {
+  return s.split(/(`[^`]*`)/).map((part) => {
+    if (/^`[^`]*`$/.test(part)) return '<code>' + escapeHtml(part.slice(1, -1)) + '</code>';
+    return escapeHtml(part)
+      .replace(/\[([^\]]+)\]\([^)\s]*\)/g, '$1')
+      .replace(/\*\*(.+?)\*\*|__(.+?)__/g, (_, a, b) => '<strong>' + (a || b) + '</strong>')
+      .replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\w)/g, '$1<em>$2</em>');
+  }).join('');
+}
+function updNotesHtml(md) {
+  const out = [];
+  let list = null, para = null;
+  const endPara = () => { if (para) { out.push('<p>' + updInline(para.join(' ')) + '</p>'); para = null; } };
+  const endList = () => { if (list) { out.push('<' + list.tag + '>' + list.items.map((i) => '<li>' + updInline(i) + '</li>').join('') + '</' + list.tag + '>'); list = null; } };
+  for (const raw of String(md || '').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trim();
+    if (!line) { endPara(); endList(); continue; }
+    if (/^([-*_])(\s*\1){2,}$/.test(line)) { endPara(); endList(); continue; }
+    const h = line.match(/^#{1,6}\s+(.+?)\s*#*$/) || line.match(/^(?:\*\*|__)([^*_]+?)(?:\*\*|__):?$/);
+    if (h) { endPara(); endList(); out.push('<h4>' + updInline(h[1]) + '</h4>'); continue; }
+    const b = line.match(/^(?:([-*+])|(\d+)[.)])\s+(.*)$/);
+    if (b) {
+      endPara();
+      const tag = b[1] ? 'ul' : 'ol';
+      if (list && list.tag !== tag && !/^\s/.test(raw)) endList();
+      if (!list) list = { tag, items: [] };
+      list.items.push(b[3]);
+      continue;
+    }
+    if (list && /^\s/.test(raw)) { list.items[list.items.length - 1] += ' ' + line; continue; }
+    endList();
+    (para || (para = [])).push(line);
+  }
+  endPara(); endList();
+  return out.join('');
+}
+
+const UPD_WHY = {
+  source: 'This copy runs from its source folder, so it updates with git rather than here.',
+  dmg: 'Task Notes is running straight from the disk image, so it can\u2019t update itself. Move it to Applications and it will.',
+  translocated: 'macOS is running Task Notes from a temporary copy, so it can\u2019t update itself. Move it to Applications and it will.',
+  readonly: 'Task Notes can\u2019t write to the folder it is in, so it can\u2019t update itself.',
+  staged: 'This is a copy waiting to be installed, not the app itself. Open Task Notes from Applications.',
+};
+// "v1.24.0" and "1.24.0" are the same release.
+function updV(v) { return String(v || '').replace(/^v/i, ''); }
+function updSame(a, b) { return String(a || '').replace(/^v/i, '') === String(b || '').replace(/^v/i, ''); }
+function updNewer(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+}
+function updSize(a) { return a && a.size ? ' \u00b7 ' + Math.round(a.size / 1048576) + ' MB' : ''; }
+
+// While a download runs the state changes several times a second; redrawing
+// the whole panel for each would reset the notes' scroll, so only the line
+// and the bar move.
+function updTickPanel() {
+  const s = updState, line = $('#updLine'), fill = $('#updBody .upd-bar .bar-fill');
+  if (!s || s.phase !== 'downloading' || !line || !fill || line.dataset.phase !== 'downloading') return false;
+  const f = s.total ? Math.max(0, Math.min(1, s.received / s.total)) : 0;
+  line.textContent = 'Getting version ' + s.version + '\u2026' + (s.total ? ' ' + Math.round(f * 100) + '%' : '');
+  fill.style.width = (f * 100).toFixed(1) + '%';
+  return true;
+}
+
 function renderUpdPanel() {
   const el = $('#updBody');
   if (!el) return;
-  const d = updData;
-  if (!d) { el.innerHTML = '<div class="mcp-none">Could not check.</div>'; $('#updState').textContent = ''; return; }
+  const d = updData, s = updState;
+  $('#updState').textContent = '';
+  if (!d && !s) { el.innerHTML = '<div class="mcp-none">Could not check.</div>'; return; }
 
-  $('#updState').textContent = d.newer ? d.latest + ' available' : 'you are on ' + d.current;
-  let html = '<div class="mcp-rows">'
-    + '<div class="mcp-row"><span class="t">installed</span><span class="x">' + escapeHtml(d.current) + '</span></div>'
-    + '<div class="mcp-row"><span class="t">latest</span><span class="x">'
-      + escapeHtml(d.latest || (d.none ? 'no releases published yet' : d.error || 'unknown')) + '</span></div>'
-    + '</div>';
+  const current = String((s && s.current) || (d && d.current) || '');
+  const ghost = (id, label) => '<button class="btn-ghost sm" id="' + id + '">' + label + '</button>';
+  const primary = (id, label) => '<button class="btn-primary" id="' + id + '">' + label + '</button>';
+  const manual = () => (d && d.asset
+    ? (/btn-primary/.test(acts) ? ghost : primary)('updGet', 'Download ' + escapeHtml(updV(d.latest)) + updSize(d.asset))
+    : ghost('updOpen', 'Open the release page'));
+  let line = '', acts = '', bar = '', phase = s ? s.phase : 'idle';
 
-  if (d.newer && d.asset) {
-    html += '<div class="sync-acts"><button class="btn-primary" id="updGet">Download '
-      + escapeHtml(d.latest) + (d.asset.size ? ' · ' + Math.round(d.asset.size / 1048576) + ' MB' : '') + '</button>'
-      + '<button class="btn-ghost sm" id="updCheck">Check again</button></div>';
-  } else if (d.newer) {
-    html += '<div class="mcp-hint">' + escapeHtml(d.latest) + ' is out, but that release has no .dmg attached.</div>'
-      + '<div class="sync-acts"><button class="btn-ghost sm" id="updOpen">Open the release page</button>'
-      + '<button class="btn-ghost sm" id="updCheck">Check again</button></div>';
+  if (s && s.phase === 'ready') {
+    line = 'Version ' + escapeHtml(s.version) + ' is ready. Restart Task Notes to start using it; your notes stay as they are.';
+    if (s.failed) line += ' The last try didn\u2019t go in (' + escapeHtml(s.failed) + '), so it will try again.';
+    if (d && d.latest && !updSame(d.latest, s.version) && updNewer(d.latest, s.version)) {
+      line += ' Version ' + escapeHtml(updV(d.latest)) + ' is out too and will follow.';
+    }
+    acts = primary('updRestart', 'Restart now');
+  } else if (s && (s.phase === 'downloading' || s.phase === 'preparing')) {
+    const f = s.phase === 'preparing' ? 1 : (s.total ? Math.max(0, Math.min(1, s.received / s.total)) : 0);
+    line = s.phase === 'preparing'
+      ? 'Checking version ' + escapeHtml(s.version) + '\u2026'
+      : 'Getting version ' + escapeHtml(s.version) + '\u2026' + (s.total ? ' ' + Math.round(f * 100) + '%' : '');
+    bar = '<div class="bar upd-bar"><div class="bar-fill" style="width:' + (f * 100).toFixed(1) + '%"></div></div>';
+  } else if (s && s.phase === 'error' && updAuto()) {
+    line = escapeHtml(s.message || 'The update didn\u2019t work.');
+    acts = primary('updCheck', 'Try again');
+    if (d && d.newer) acts += manual();
+  } else if (d && d.newer) {
+    const why = s && UPD_WHY[s.problem];
+    line = 'Version ' + escapeHtml(updV(d.latest)) + ' is out.' + (why ? ' ' + why : '');
+    if (s && (s.problem === 'dmg' || s.problem === 'translocated')) acts = primary('updMove', 'Move to Applications');
+    acts += manual() + ghost('updCheck', 'Check again');
+  } else if (d && d.error) {
+    line = explainNetError(d);
+    acts = ghost('updCheck', 'Check again');
+    phase = 'neterror';
+  } else if (d && d.none) {
+    line = 'Nothing has been released yet.';
+    acts = ghost('updCheck', 'Check again');
   } else {
-    html += '<div class="mcp-hint">'
-      + (d.none ? 'Nothing has been released on GitHub yet, so there is nothing to compare against.'
-         : d.error ? explainNetError(d)
-         : 'This is the newest build.')
-      + '</div><div class="sync-acts"><button class="btn-ghost sm" id="updCheck">Check again</button></div>';
+    line = updAuto()
+      ? 'Up to date. New versions download by themselves and go in when you quit Task Notes.'
+      : 'Up to date.';
+    acts = ghost('updCheck', 'Check again');
   }
-  if (d.notes) html += '<div class="upd-notes">' + escapeHtml(d.notes) + '</div>';
+
+  let html = '<div class="upd-ver">Task Notes ' + escapeHtml(current) + '</div>'
+    + '<div class="upd-line" id="updLine" data-phase="' + phase + '">' + line + '</div>' + bar
+    + (acts ? '<div class="sync-acts">' + acts + '</div>' : '');
+  const notesFit = !(s && s.phase === 'ready') || (d && updSame(d.latest, s.version));
+  if (d && d.notes && d.latest && notesFit) {
+    html += '<div class="upd-notes-h">' + (d.newer ? 'What\u2019s new in ' : 'In ') + escapeHtml(updV(d.latest)) + '</div>'
+      + '<div class="upd-notes">' + updNotesHtml(d.notes) + '</div>';
+  }
   el.innerHTML = html;
 
   const again = $('#updCheck');
   if (again) again.onclick = async () => {
-    again.disabled = true; again.textContent = 'Checking…';
-    await fetchUpdate(true); renderUpdPanel(); renderVerPill();
+    again.disabled = true; again.textContent = 'Checking\u2026';
+    const auto = updAuto() && window.tn.checkForUpdate ? window.tn.checkForUpdate().catch(() => null) : null;
+    await fetchUpdate(true);
+    if (auto) { const st = await auto; if (st) updState = st; }
+    renderUpdPanel(); renderVerPill();
+  };
+  const restart = $('#updRestart');
+  if (restart) restart.onclick = async () => {
+    restart.disabled = true; restart.textContent = 'Restarting\u2026';
+    const r = await window.tn.installUpdate().catch(() => null);
+    const undo = () => { if (restart.isConnected) { restart.disabled = false; restart.textContent = 'Restart now'; } };
+    if (!(r && r.ok)) { undo(); flash('Couldn\u2019t restart; quit and reopen Task Notes instead'); return; }
+    // Still here a while later: something (unsaved text, say) called the quit
+    // off. The update is still ready; the button works again.
+    setTimeout(undo, 12000);
+  };
+  const move = $('#updMove');
+  if (move) move.onclick = async () => {
+    move.disabled = true;
+    const r = await window.tn.moveToApplications().catch(() => null);
+    if (!(r && r.ok)) { move.disabled = false; if (r && r.error) flash(r.error); }
   };
   const open = $('#updOpen');
   if (open) open.onclick = () => { if (d.page) window.open(d.page, '_blank'); };
   const get = $('#updGet');
   if (get) get.onclick = async () => {
     if (!(DESKTOP && window.tn && window.tn.downloadUpdate)) { window.open(d.asset.url, '_blank'); return; }
-    get.disabled = true; get.textContent = 'Downloading…';
-    const bar = updProgress(d.asset.size || 0);
-    const off = window.tn.onUpdateProgress ? window.tn.onUpdateProgress(bar.tick) : null;
+    get.disabled = true; get.textContent = 'Downloading\u2026';
+    const prog = updProgress(d.asset.size || 0);
+    const off = window.tn.onUpdateProgress ? window.tn.onUpdateProgress(prog.tick) : null;
     let r;
     try {
       r = await window.tn.downloadUpdate({
@@ -11014,8 +11160,8 @@ function renderUpdPanel() {
     }
     finally { if (off) off(); }
     const ok = !!(r && r.ok);
-    bar.settle(ok, ok ? '' : ((r && r.error) || 'unknown'), ok ? (r.tidied || 0) : 0);
-    get.textContent = ok ? 'In your Downloads folder' : 'Failed — ' + ((r && r.error) || 'unknown');
+    prog.settle(ok, ok ? '' : ((r && r.error) || 'unknown'), ok ? (r.tidied || 0) : 0);
+    get.textContent = ok ? 'In your Downloads folder' : 'Failed \u2014 ' + ((r && r.error) || 'unknown');
     if (!ok) get.disabled = false;
   };
 }
@@ -11031,6 +11177,27 @@ if ($('#verPill')) {
   $('#verPill').onclick = openUpdate;
   $('#updClose').onclick = closeUpdate;
   $('#updPanel').onclick = (e) => { if (e.target === $('#updPanel')) closeUpdate(); };
+}
+if (DESKTOP && window.tn.updateState) {
+  const updOpen = () => !$('#updPanel').classList.contains('hidden');
+  window.tn.onUpdateState((st) => {
+    updState = st;
+    renderVerPill();
+    if (updOpen() && !updTickPanel()) renderUpdPanel();
+  });
+  window.tn.updateState().then((st) => {
+    updState = st;
+    renderVerPill();
+    // Said once, the first time a new version opens, so an update that went
+    // in on quit does not go unnoticed.
+    // Not for a copy run from source, which shares this page's storage with
+    // the installed one, and only when the version went up.
+    const cur = st && st.current, KEY = 'tn.lastVersion';
+    if (!cur || st.problem === 'source') return;
+    let seen = null;
+    try { seen = localStorage.getItem(KEY); localStorage.setItem(KEY, cur); } catch {}
+    if (seen && updNewer(cur, seen)) setTimeout(() => flash('Updated to ' + cur), 1200);
+  }).catch(() => {});
 }
 
 // =====================================================================
