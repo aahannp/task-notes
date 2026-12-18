@@ -259,6 +259,32 @@ async function pickFood(a) {
   return null;
 }
 
+// --------------------------------------------------------- removed features
+//
+// Pages taken out of the app for good on 2026-12-18 (the GONE set in
+// public/index.html). Their tools are no longer offered, so Claude does not
+// reach for a Projects or a Focus that is not there. They still answer if
+// called by name — an older conversation may — and what they stored stays in
+// the data folder untouched. Task dependencies (link_tasks) are still on
+// Today, so that tool stays; convert_idea only ever made projects, so it goes.
+const GONE_PAGES = ['tasks', 'projects', 'graph', 'due', 'reminders', 'focus', 'nutrition', 'review'];
+const GONE_TOOLS = new Set([
+  'list_projects', 'project_detail', 'add_project', 'update_project', 'convert_idea',
+  'list_reminders', 'add_reminder', 'update_reminder',
+  'list_due', 'add_due', 'update_due',
+  'list_graph', 'pull_into_graph', 'clear_graph',
+  'focus_summary', 'log_focus',
+  'read_review', 'write_review',
+]);
+const goneTool = (name) => GONE_TOOLS.has(name) || name.startsWith('nutrition_');
+// How a person would name them: "the Tasks page", "the Focus and Review
+// pages". Only the Tasks page went; tasks themselves are still on Today.
+function gonePagesNamed(list) {
+  const n = [...new Set(list.map((p) => p.toLowerCase()))].map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+  return 'the ' + (n.length === 1 ? n[0] + ' page' : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] + ' pages');
+}
+const TASKS_STAY = 'tasks themselves are still on Today';
+
 // -------------------------------------------------------------------- tools
 //
 // Everything the app itself can do, minus removing things. Each tool is
@@ -296,7 +322,6 @@ const TOOLS = [
         estimateMin: { type: 'number', description: 'Estimate in minutes.' },
         status: { type: 'string', enum: STATUSES, description: 'Defaults to todo.' },
         priority: { type: 'string', enum: PRIORITIES, description: 'Defaults to normal. Open columns sort high first.' },
-        projectId: { type: 'string', description: 'Attach to a project — see list_projects.' },
         learningId: { type: 'string', description: 'Attach to something you are learning — see list_learning.' },
         people: { type: 'array', items: { type: 'string' }, description: 'Who else is on this.' },
         pickupDate: { type: 'string', description: 'YYYY-MM-DD — when you mean to actually start it.' },
@@ -323,7 +348,7 @@ const TOOLS = [
   {
     name: 'update_task',
     write: true,
-    description: 'Change an existing task — move it between columns, reword it, reprioritise, set an estimate, attach it to a project, say who is on it. Get ids from list_tasks.',
+    description: 'Change an existing task — move it between columns, reword it, reprioritise, set an estimate, say who is on it. Get ids from list_tasks.',
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -335,7 +360,6 @@ const TOOLS = [
         text: { type: 'string' },
         note: { type: 'string' },
         estimateMin: { type: 'number' },
-        projectId: { type: 'string' },
         learningId: { type: 'string' },
         people: { type: 'array', items: { type: 'string' } },
         pickupDate: { type: 'string', description: 'YYYY-MM-DD, or "" to clear it.' },
@@ -615,7 +639,6 @@ const TOOLS = [
         priority: { type: 'string', enum: PRIORITIES, description: 'Defaults to normal.' },
         deadline: { type: 'string', description: 'YYYY-MM-DD' },
         expectedMin: { type: 'number', description: 'Roughly how many minutes you think it will take.' },
-        projectId: { type: 'string', description: 'If it is for a project.' },
         tags: { type: 'array', items: { type: 'string' } },
       },
     },
@@ -652,7 +675,6 @@ const TOOLS = [
         priority: { type: 'string', enum: PRIORITIES },
         deadline: { type: 'string', description: 'YYYY-MM-DD, or "" to clear.' },
         expectedMin: { type: 'number' },
-        projectId: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
       },
     },
@@ -848,7 +870,6 @@ const TOOLS = [
         note: { type: 'string' },
         pickupDate: { type: 'string', description: 'YYYY-MM-DD — the day it should come back.' },
         estimateMin: { type: 'number' },
-        projectId: { type: 'string' },
       },
     },
     async run(a) {
@@ -873,7 +894,6 @@ const TOOLS = [
         note: { type: 'string' },
         pickupDate: { type: 'string', description: 'YYYY-MM-DD, or "" to clear it.' },
         estimateMin: { type: 'number' },
-        projectId: { type: 'string' },
       },
     },
     async run(a) {
@@ -913,7 +933,7 @@ const TOOLS = [
   {
     name: 'park_task',
     write: true,
-    description: 'The opposite of promote_backlog: take a task off a day\'s board and park it in the backlog. Nothing is lost — its note, estimate and project go with it, and the backlog entry remembers the task it came from. A carried task parked this way stops coming back.',
+    description: 'The opposite of promote_backlog: take a task off a day\'s board and park it in the backlog. Nothing is lost — its note, estimate and the rest go with it, and the backlog entry remembers the task it came from. A carried task parked this way stops coming back.',
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -1028,7 +1048,7 @@ const TOOLS = [
   {
     name: 'learning_to_task',
     write: true,
-    description: 'Turn a learning topic into an ordinary task on a day\'s board, keeping the relationship back to it. The result is a normal task in every respect — status, priority, dependencies, project, documents — not a special kind of task.',
+    description: 'Turn a learning topic into an ordinary task on a day\'s board, keeping the relationship back to it. The result is a normal task in every respect — status, priority, dependencies, documents — not a special kind of task.',
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -1204,17 +1224,38 @@ const TOOLS = [
       return rows.map((d) => '- ' + (d.pinned ? '📌 ' : '') + d.title
           + (d.folder ? '  [' + d.folder + ']' : '')
           + ((d.tags || []).length ? '  ' + d.tags.map((t) => '#' + t).join(' ') : '')
-          + '  #' + d.id + (d.snippet ? '\n    …' + d.snippet : '')).join('\n')
+          + '  #' + d.id + (d.snippet ? '\n    ' + d.snippet : '')).join('\n')
         + (folders.length ? '\n\nFolders: ' + folders.join(', ') : '');
     },
   },
   {
     name: 'read_document',
-    description: 'The full markdown of one document. Get ids from list_documents.',
+    description: 'The full markdown of one document, then — when it has any — the words highlighted or struck through in it and its comments (what each says, the words it is on, and whether it is done). Get ids from list_documents.',
     inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
     async run(a) {
       const { document } = await api('GET', '/api/documents/' + encodeURIComponent(need(a, 'id')));
-      return '# ' + document.title + '\n\n' + (document.content || '(empty)');
+      const text = document.content || '';
+      const out = ['# ' + document.title + '\n\n' + (text || '(empty)')];
+      // Highlights, strikethroughs and comments are kept beside the text, not
+      // in it, so the markdown alone never shows them. Said here, after it, and
+      // only when there are some. The words are read off the text where the
+      // mark now sits; the stored quote is the fallback.
+      const words = (m) => {
+        const w = (m.end > m.start && text.slice(m.start, m.end)) || m.quote || '';
+        const flat = w.replace(/\s+/g, ' ').trim();
+        return '“' + (flat.length > 200 ? flat.slice(0, 200) + '…' : flat) + '”';
+      };
+      const marks = (document.highlights || []).slice().sort((x, y) => x.start - y.start);
+      if (marks.length) {
+        out.push('---\nHighlights and strikethroughs:\n'
+          + marks.map((h) => '- ' + (h.kind === 'strike' ? 'strike' : 'highlight') + ': ' + words(h)).join('\n'));
+      }
+      const notes = (document.comments || []).slice().sort((x, y) => x.start - y.start);
+      if (notes.length) {
+        out.push('---\nComments:\n' + notes.map((c) => '- [' + (c.done ? 'done' : 'open') + '] ' + c.body.replace(/\s+/g, ' ').trim()
+          + (c.end > c.start ? '  — on ' + words(c) : '  — the words it was on were deleted' + (c.quote ? ' (' + words(c) + ')' : ''))).join('\n'));
+      }
+      return out.join('\n\n');
     },
   },
   {
@@ -1256,7 +1297,7 @@ const TOOLS = [
   {
     name: 'update_document',
     write: true,
-    description: 'Everything about a document except its body — rename it, move it to a folder, retag it, pin it, attach it to a project or task, or archive it. Archiving is reversible: pass archived false to bring it back.',
+    description: 'Everything about a document except its body — rename it, move it to a folder, retag it, pin it, attach it to a task, or archive it. Archiving is reversible: pass archived false to bring it back.',
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -1267,7 +1308,6 @@ const TOOLS = [
         tags: { type: 'array', items: { type: 'string' } },
         pinned: { type: 'boolean' },
         archived: { type: 'boolean', description: 'true files it away, false brings it back. Nothing is lost either way.' },
-        projectId: { type: 'string' },
         taskId: { type: 'string' },
         ideaId: { type: 'string' },
         learningId: { type: 'string' },
@@ -1293,7 +1333,7 @@ const TOOLS = [
   // -------------------------------------------------------------------- day
   {
     name: 'day_summary',
-    description: 'What a day looked like: the board by column, hours focused, and the login/logout stamps. Defaults to today.',
+    description: 'What a day looked like: the board by column (older days also show the time tracked and the clock-in/out stamps they logged). Defaults to today.',
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' } } },
     async run(a) {
       const date = theDate(a);
@@ -1310,7 +1350,8 @@ const TOOLS = [
         if (g.length) out.push('', s.toUpperCase() + ' (' + g.length + ')', ...g.map((t) => line(t)));
       });
       if (!tasks.length) out.push('', 'Nothing on the board.');
-      out.push('', 'Focused ' + mins(secs) + ' across ' + (m.sessions || []).length + ' session(s).');
+      // Focus is gone from the app; a day from before then still shows what it logged.
+      if ((m.sessions || []).length) out.push('', 'Focused ' + mins(secs) + ' across ' + m.sessions.length + ' session(s).');
       if (m.login) out.push('Clocked in ' + m.login + (m.logout ? ', out ' + m.logout : ''));
       if (m.location) out.push('Working from ' + m.location);
       return out.join('\n');
@@ -1319,16 +1360,16 @@ const TOOLS = [
   {
     name: 'set_day',
     write: true,
-    description: 'The shape of a day rather than what is on it — whether it is a working day or off, what to call the time off, where you are working from, and the clock-in and clock-out stamps.',
+    description: 'The shape of a day rather than what is on it — whether it is a working day or off, what to call the time off, and whether yesterday\'s unfinished work carries onto it.',
     inputSchema: {
       type: 'object',
       properties: {
         date: { type: 'string', description: 'YYYY-MM-DD. Defaults to today.' },
-        dayType: { type: 'string', enum: ['work', 'off'], description: 'An off day is left out of focus averages.' },
+        dayType: { type: 'string', enum: ['work', 'off'], description: 'A working day or a day off. Weekends are off unless set to work.' },
         offLabel: { type: 'string', description: 'Why it is off — leave, holiday, sick.' },
-        location: { type: 'string', description: 'Office, home, wherever.' },
-        login: { type: 'string', description: 'Clock-in time, HH:MM.' },
-        logout: { type: 'string', description: 'Clock-out time, HH:MM.' },
+        // location, login and logout went with the Today strip that showed
+        // them; they are no longer offered, but still taken if an older
+        // conversation passes them.
         noCarry: { type: 'boolean', description: 'Stop yesterday\'s unfinished work carrying onto this day.' },
       },
     },
@@ -1467,10 +1508,14 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     async run() {
       const v = (await api('GET', '/api/store?name=settings')).value || {};
-      const show = (o) => Object.keys(o || {}).map((k) => '  ' + k + ': ' + (o[k] === false ? 'hidden' : 'shown')).join('\n');
+      const show = (o, skip) => Object.keys(o || {}).filter((k) => !(skip || []).includes(k))
+        .map((k) => '  ' + k + ': ' + (o[k] === false ? 'hidden' : 'shown')).join('\n');
       const out = [];
       out.push('Panels:', show(v.sections) || '  (all shown)');
-      out.push('Pages:', show(v.pages) || '  (all shown)');
+      // A removed page may still have a switch saved from before; it means
+      // nothing now, so it is not shown as one.
+      out.push('Pages:', show(v.pages, GONE_PAGES) || '  (all shown)');
+      out.push('Removed from the app for good (no switch brings them back): ' + gonePagesNamed(GONE_PAGES) + ' (' + TASKS_STAY + ').');
       out.push('Downloads: ' + ((v.downloads && v.downloads.keepOld)
         ? 'every version is kept in Downloads'
         : 'a new download replaces the last one (the old disk image goes to the Trash)'));
@@ -1480,7 +1525,7 @@ const TOOLS = [
   {
     name: 'update_settings',
     write: true,
-    description: 'Show or hide parts of the app. "sections" are the panels on the Today page; "pages" are the entries in the sidebar. Pass only what you want to change — the rest is left alone.',
+    description: 'Show or hide parts of the app. "sections" are the panels on the Today page; "pages" are the entries in the sidebar. Pass only what you want to change — the rest is left alone. The Tasks, Projects, Graph, Due, Reminders, Focus, Nutrition and Review pages were removed from the app and cannot be switched back on (' + TASKS_STAY + ').',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1497,6 +1542,16 @@ const TOOLS = [
         if (typeof a[k] !== 'object' || Array.isArray(a[k])) throw new Error(k + ' must be an object of name → true/false');
         const clean = {};
         Object.keys(a[k]).forEach((n) => { clean[n] = a[k][n] !== false; });
+        // A removed page has no way back in: saying it is on would only make
+        // a switch that does nothing.
+        const back = k === 'pages' ? Object.keys(clean).filter((n) => clean[n] && GONE_PAGES.includes(n.toLowerCase())) : [];
+        if (back.length) {
+          const named = gonePagesNamed(back);
+          const one = new Set(back.map((n) => n.toLowerCase())).size === 1;
+          throw new Error(named.charAt(0).toUpperCase() + named.slice(1) + (one ? ' was' : ' were')
+            + ' removed from the app for good, so ' + (one ? 'it' : 'they') + ' cannot be switched back on'
+            + (back.some((n) => n.toLowerCase() === 'tasks') ? ' (' + TASKS_STAY + ')' : '') + '. Nothing was changed.');
+        }
         patch[k] = clean;
       });
       await patchStore('settings', null, some(patch));
@@ -1512,7 +1567,7 @@ const TOOLS = [
   // --------------------------------------------------------------- activity
   {
     name: 'recent_activity',
-    description: 'The app\'s own history — tasks finished, projects moved, ideas converted, learning sessions. Useful for answering "what have I actually been doing".',
+    description: 'The app\'s own history — tasks finished, learning sessions and the like (older entries can mention pages that have since been removed). Useful for answering "what have I actually been doing".',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1950,7 +2005,8 @@ async function handle(msg) {
   if (method === 'notifications/initialized' || (method || '').startsWith('notifications/')) return;
 
   if (method === 'tools/list') {
-    return reply(id, { tools: TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) });
+    return reply(id, { tools: TOOLS.filter((t) => !goneTool(t.name))
+      .map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) });
   }
 
   if (method === 'tools/call') {

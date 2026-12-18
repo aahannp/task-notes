@@ -91,6 +91,263 @@ test('the pad saves with baseVersion, and a stale save is refused', async () => 
   assert.strictEqual(g.body.document.content, 'one');
 });
 
+test('comments ride along with a doc: bounded, cleaned, and not an edit', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Comments', content: 'hello ==world==' });
+  const id = c.body.document.id;
+  assert.deepStrictEqual(c.body.document.comments || [], [], 'a new doc has none');
+  const p = await raw('PUT', '/api/documents/' + id, json, { comments: [
+    { id: 'c1', body: 'so cute', quote: 'world', start: 8, end: 13, at: 1, extra: 'not stored' },
+    { id: 'c2', body: '   ' },            // nothing said: dropped
+    { nope: true },                       // not a comment at all: dropped
+  ] });
+  assert.strictEqual(p.code, 200);
+  assert.strictEqual(p.body.document.version, 1, 'a comment is not a new version');
+  assert.deepStrictEqual(p.body.document.comments,
+    [{ id: 'c1', body: 'so cute', quote: 'world', start: 8, end: 13, at: 1, done: false }]);
+  const g = await raw('GET', '/api/documents/' + id);
+  assert.strictEqual(g.body.document.comments[0].body, 'so cute', 'and they are there on the next read');
+  assert.strictEqual(g.body.document.content, 'hello ==world==', 'the text is untouched');
+});
+
+test('highlights and strikethroughs are kept beside the text, never in it', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Marks', content: 'one two three' });
+  const id = c.body.document.id;
+  const p = await raw('PUT', '/api/documents/' + id, json, { highlights: [
+    { id: 'h1', start: 0, end: 3, quote: 'one' },
+    { id: 'h2', start: 8, end: 13, quote: 'three', kind: 'strike' },
+    { id: 'h3', start: 5, end: 5 },                 // empty: dropped
+    { id: 'h4', start: 4, end: 7, kind: 'blink' },  // unknown kind: a highlight
+  ] });
+  assert.strictEqual(p.code, 200);
+  assert.strictEqual(p.body.document.version, 1, 'a mark is not a new version');
+  assert.strictEqual(p.body.document.content, 'one two three', 'the text is untouched');
+  assert.deepStrictEqual(p.body.document.highlights.map((h) => [h.id, h.start, h.end, h.kind]),
+    [['h1', 0, 3, 'hl'], ['h2', 8, 13, 'strike'], ['h4', 4, 7, 'hl']]);
+  const g = await raw('GET', '/api/documents/' + id);
+  assert.strictEqual(g.body.document.highlights.length, 3, 'and they are there on the next read');
+});
+
+test('a new doc comes back the shape a read does, with no comments or marks yet', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Fresh', content: 'hi' });
+  assert.strictEqual(c.code, 201);
+  assert.deepStrictEqual(c.body.document.comments, []);
+  assert.deepStrictEqual(c.body.document.highlights, []);
+});
+
+test('searching finds the words inside a note, and shows a little of it', async () => {
+  const inBody = await raw('POST', '/api/documents', json, { title: 'Animals',
+    content: 'Some words to start with. ' + 'filler '.repeat(20) + 'the Zebracorn lives here, ' + 'more filler '.repeat(20) });
+  const inTitle = await raw('POST', '/api/documents', json, { title: 'zebracorn facts',
+    content: 'It begins like this, and then it goes on. ' + 'and on '.repeat(30) });
+  await raw('POST', '/api/documents', json, { title: 'Nothing to see', content: 'plain words' });
+  const r = await raw('GET', '/api/documents?q=' + encodeURIComponent('ZEBRAcorn'));
+  assert.strictEqual(r.code, 200);
+  assert.deepStrictEqual(r.body.documents.map((d) => d.id).sort(),
+    [inBody.body.document.id, inTitle.body.document.id].sort(), 'only the two that have the words, either case');
+  const a = r.body.documents.find((d) => d.id === inBody.body.document.id).snippet;
+  assert.match(a, /the Zebracorn lives/, 'around the first place the words are');
+  assert.ok(a.startsWith('…') && a.endsWith('…'), a);
+  assert.ok(a.length >= 60 && a.length <= 110, 'about 80 characters, not the whole note: ' + a.length);
+  const t = r.body.documents.find((d) => d.id === inTitle.body.document.id).snippet;
+  assert.ok(t.startsWith('It begins like this'), 'a title match shows how the note begins: ' + t);
+  const all = await raw('GET', '/api/documents');
+  assert.ok(all.body.documents.length >= 3);
+  assert.ok(all.body.documents.every((d) => !('snippet' in d)), 'no search, no change to the list');
+});
+
+test('a search snippet sits on the words even near the end, or after letters that grow when lowered', async () => {
+  const end = await raw('POST', '/api/documents', json, { title: 'Ends',
+    content: 'opening words '.repeat(10) + 'and the quokka' });
+  const r = await raw('GET', '/api/documents?q=quokka');
+  const a = r.body.documents.find((d) => d.id === end.body.document.id).snippet;
+  assert.ok(a.endsWith('the quokka') && a.startsWith('…'), a);
+  assert.ok(a.length >= 75, 'a full snippet, not a short tail: ' + a.length);
+  // "İ" lowers to two characters; the snippet must still be around the match.
+  const odd = await raw('POST', '/api/documents', json, { title: 'Odd letters',
+    content: 'İ'.repeat(60) + ' some middle text ' + 'x'.repeat(40) + ' the kiwifruit is here ' + 'y'.repeat(60) });
+  const k = await raw('GET', '/api/documents?q=kiwifruit');
+  const b = k.body.documents.find((d) => d.id === odd.body.document.id).snippet;
+  assert.match(b, /the kiwifruit is here/);
+});
+
+test('a text save and a marks save landing together both count', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Two saves', content: 'one' });
+  const id = c.body.document.id;
+  // The marks save arrives first but its body is slow; the text save lands
+  // whole in between. The slow one must not write back what it saw before.
+  const slow = new Promise((resolve, reject) => {
+    const data = JSON.stringify({ highlights: [{ id: 'h1', start: 0, end: 3, quote: 'one' }] });
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/documents/' + id, method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } }, (res) => {
+      res.resume(); res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.write(data.slice(0, 4));
+    setTimeout(() => req.end(data.slice(4)), 300);
+  });
+  await new Promise((r) => setTimeout(r, 80));
+  const fast = await raw('PUT', '/api/documents/' + id, json, { content: 'one two', baseVersion: 1 });
+  assert.strictEqual(fast.body.document.version, 2);
+  assert.strictEqual(await slow, 200);
+  const g = (await raw('GET', '/api/documents/' + id)).body.document;
+  assert.strictEqual(g.content, 'one two');
+  assert.strictEqual(g.version, 2, 'the version never goes backwards');
+  assert.deepStrictEqual(g.highlights.map((h) => [h.start, h.end]), [[0, 3]], 'and the marks are kept');
+});
+
+test('an edit that says nothing of the marks (Claude, through MCP) carries them along', async () => {
+  //            0     6    11    17   22
+  const text = 'alpha beta gamma beta delta';
+  const c = await raw('POST', '/api/documents', json, { title: 'Moving marks', content: text });
+  const id = c.body.document.id;
+  await raw('PUT', '/api/documents/' + id, json, {
+    highlights: [
+      { id: 'h1', start: 17, end: 21, quote: 'beta' },                  // the second beta
+      { id: 'h2', start: 11, end: 16, quote: 'gamma', kind: 'strike' },
+      { id: 'h3', start: 22, end: 27, quote: 'delta' },
+    ],
+    comments: [
+      { id: 'c1', body: 'first', quote: 'alpha', start: 0, end: 5 },
+      { id: 'c2', body: 'on gamma', quote: 'gamma', start: 11, end: 16 },
+    ],
+  });
+  // A line added at the top and "gamma " taken out.
+  //               0         9     15   20   25
+  const next = 'NEW LINE\nalpha beta beta delta';
+  const p = await raw('PUT', '/api/documents/' + id, json, { content: next });
+  assert.strictEqual(p.code, 200);
+  const d = (await raw('GET', '/api/documents/' + id)).body.document;
+  const hl = Object.fromEntries(d.highlights.map((h) => [h.id, [h.start, h.end, next.slice(h.start, h.end)]]));
+  assert.deepStrictEqual(hl.h1, [20, 24, 'beta'], 'the same beta, not the nearer first one');
+  assert.deepStrictEqual(hl.h3, [25, 30, 'delta']);
+  assert.ok(!hl.h2, 'struck words that are gone take their strike with them');
+  const cm = Object.fromEntries(d.comments.map((x) => [x.id, x]));
+  assert.deepStrictEqual([cm.c1.start, cm.c1.end], [9, 14]);
+  assert.strictEqual(cm.c2.start, cm.c2.end, 'a comment whose words are gone stays, empty');
+  assert.strictEqual(cm.c2.body, 'on gamma');
+});
+
+test('words added right where a mark starts go in front of it, even with an earlier copy close by', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Cats', content: 'cat and cat' });
+  const id = c.body.document.id;
+  await raw('PUT', '/api/documents/' + id, json, { highlights: [{ id: 'h1', start: 8, end: 11, quote: 'cat' }] });
+  const next = 'cat and much more text cat';
+  await raw('PUT', '/api/documents/' + id, json, { content: next });
+  const h = (await raw('GET', '/api/documents/' + id)).body.document.highlights;
+  assert.deepStrictEqual(h.map((x) => [x.start, x.end]), [[23, 26]], 'still the second cat');
+  // Typed in front of it, beginning with the same letter ("cow " before "cat").
+  const c2 = await raw('POST', '/api/documents', json, { title: 'Cows', content: 'cat hi cat' });
+  await raw('PUT', '/api/documents/' + c2.body.document.id, json, { highlights: [{ id: 'h1', start: 7, end: 10, quote: 'cat' }] });
+  await raw('PUT', '/api/documents/' + c2.body.document.id, json, { content: 'cat hi cow and a good many more words cat' });
+  const h2 = (await raw('GET', '/api/documents/' + c2.body.document.id)).body.document.highlights;
+  assert.deepStrictEqual(h2.map((x) => [x.start, x.end]), [[38, 41]]);
+  // Added at the very end, nothing before it moves onto the new copy.
+  const c3 = await raw('POST', '/api/documents', json, { title: 'Append', content: 'ab' });
+  await raw('PUT', '/api/documents/' + c3.body.document.id, json, { highlights: [{ id: 'h1', start: 0, end: 2, quote: 'ab' }] });
+  await raw('PUT', '/api/documents/' + c3.body.document.id, json, { content: 'abab' });
+  const h3 = (await raw('GET', '/api/documents/' + c3.body.document.id)).body.document.highlights;
+  assert.deepStrictEqual(h3.map((x) => [x.start, x.end]), [[0, 2]]);
+});
+
+test('words added after a mark that end with the same words leave the mark where it was', async () => {
+  const cases = [
+    // [before, mark start, mark end, after, where it should be]
+    ['I like cat.', 7, 10, 'I like cat and another cat.', 7],
+    ['- milk\n- eggs\n', 2, 6, '- milk\n- oat milk\n- eggs\n', 2],
+    ['x\nTODO buy milk\ny', 2, 15, 'x\nTODO buy milk\nTODO buy milk\ny', 2],
+    // The mirror: typed in front, starting with the mark's own letter.
+    ['cat cat', 4, 7, 'cat cow cat', 8],
+  ];
+  for (const [before, s, e, after, want] of cases) {
+    const c = await raw('POST', '/api/documents', json, { title: 'Same words', content: before });
+    const id = c.body.document.id;
+    const quote = before.slice(s, e);
+    await raw('PUT', '/api/documents/' + id, json, {
+      highlights: [{ id: 'h1', start: s, end: e, quote }],
+      comments: [{ id: 'c1', body: 'note', start: s, end: e, quote }],
+    });
+    await raw('PUT', '/api/documents/' + id, json, { content: after });
+    const d = (await raw('GET', '/api/documents/' + id)).body.document;
+    assert.deepStrictEqual(d.highlights.map((x) => [x.start, x.end]), [[want, want + e - s]], JSON.stringify(after));
+    assert.deepStrictEqual(d.comments.map((x) => [x.start, x.end]), [[want, want + e - s]], JSON.stringify(after));
+  }
+});
+
+test('an edit in two places keeps marks on repeated lines on their own line', async () => {
+  const text = '# Standup\n\nMon: review PR\nTue: review PR\nWed: review PR\n';
+  const c = await raw('POST', '/api/documents', json, { title: 'Standup', content: text });
+  const id = c.body.document.id;
+  const at = (line) => text.indexOf(line) + 5;          // "review PR" on that line
+  await raw('PUT', '/api/documents/' + id, json, {
+    highlights: [
+      { id: 'mon', start: at('Mon'), end: at('Mon') + 9, quote: 'review PR', kind: 'strike' },
+      { id: 'tue', start: at('Tue'), end: at('Tue') + 9, quote: 'review PR', kind: 'strike' },
+      { id: 'wed', start: at('Wed'), end: at('Wed') + 9, quote: 'review PR' },
+    ],
+    comments: [{ id: 'cwed', body: 'ask Sam', start: at('Wed'), end: at('Wed') + 9, quote: 'review PR' }],
+  });
+  // The heading renamed and a line added at the end: two changes at once.
+  const next = '# Daily standup\n\nMon: review PR\nTue: review PR\nWed: review PR\nThu: retro\n';
+  await raw('PUT', '/api/documents/' + id, json, { content: next });
+  const d = (await raw('GET', '/api/documents/' + id)).body.document;
+  const lineOf = (m) => next.slice(next.lastIndexOf('\n', m.start - 1) + 1, m.end);
+  const hl = Object.fromEntries(d.highlights.map((h) => [h.id, lineOf(h)]));
+  assert.deepStrictEqual(hl, { mon: 'Mon: review PR', tue: 'Tue: review PR', wed: 'Wed: review PR' });
+  assert.strictEqual(lineOf(d.comments[0]), 'Wed: review PR');
+});
+
+test('marks sent from a page that had not seen the latest text find their words again', async () => {
+  const t1 = 'A long introduction that is about to be cut away entirely by an edit. \n\nPlan\nThe risk is the migration itself.';
+  const c = await raw('POST', '/api/documents', json, { title: 'PlanB', content: t1 });
+  const id = c.body.document.id;
+  // Claude cuts the introduction.
+  const t2 = t1.slice(t1.indexOf('Plan'));
+  await raw('PUT', '/api/documents/' + id, json, { content: t2, baseVersion: 1 });
+  // A marks save made against the old text lands after it.
+  const s1 = t1.indexOf('the migration'), s2 = t1.indexOf('Plan');
+  await raw('PUT', '/api/documents/' + id, json, {
+    highlights: [{ id: 'h1', start: s1, end: s1 + 13, quote: 'the migration' }, { id: 's1', start: s2, end: s2 + 4, quote: 'Plan', kind: 'strike' }],
+    comments: [{ id: 'c1', body: 'why?', start: s1, end: s1 + 13, quote: 'the migration' }],
+  });
+  const d = (await raw('GET', '/api/documents/' + id)).body.document;
+  assert.deepStrictEqual(d.highlights.map((h) => [h.id, t2.slice(h.start, h.end)]), [['h1', 'the migration'], ['s1', 'Plan']]);
+  assert.strictEqual(t2.slice(d.comments[0].start, d.comments[0].end), 'the migration');
+});
+
+test('a highlight whose words were replaced does not pile onto its neighbour', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Two cats', content: 'cat cat' });
+  const id = c.body.document.id;
+  await raw('PUT', '/api/documents/' + id, json, { highlights: [
+    { id: 'h1', start: 0, end: 3, quote: 'cat' }, { id: 'h2', start: 4, end: 7, quote: 'cat' },
+    { id: 's1', start: 4, end: 7, quote: 'cat', kind: 'strike' },
+  ] });
+  await raw('PUT', '/api/documents/' + id, json, { content: 'dog cat' });
+  const h = (await raw('GET', '/api/documents/' + id)).body.document.highlights;
+  assert.deepStrictEqual(h.map((x) => [x.id, x.start, x.end, x.kind]),
+    [['h2', 4, 7, 'hl'], ['s1', 4, 7, 'strike']], 'the replaced cat\'s highlight went; a strike on the same words is its own thing');
+});
+
+test('a long mark keeps its whole length when it moves, though only 1000 characters are compared', async () => {
+  const long = Array.from({ length: 300 }, (_, i) => 'w' + i).join(' ');     // well over 1000
+  const c = await raw('POST', '/api/documents', json, { title: 'Long mark', content: 'start ' + long + ' end' });
+  const id = c.body.document.id;
+  await raw('PUT', '/api/documents/' + id, json, { highlights: [{ id: 'h1', start: 6, end: 6 + long.length, quote: long.slice(0, 1000) }] });
+  await raw('PUT', '/api/documents/' + id, json, { content: 'a new start ' + long + ' end' });
+  const h = (await raw('GET', '/api/documents/' + id)).body.document.highlights;
+  assert.deepStrictEqual(h.map((x) => [x.start, x.end]), [[12, 12 + long.length]]);
+});
+
+test('marks past the end of the text are pulled back inside it', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Short', content: 'short' });
+  const id = c.body.document.id;
+  const p = await raw('PUT', '/api/documents/' + id, json, {
+    highlights: [{ id: 'h1', start: 2, end: 50 }, { id: 'h2', start: 10, end: 20 }],
+    comments: [{ id: 'c1', body: 'lost', start: 30, end: 40 }],
+  });
+  assert.deepStrictEqual(p.body.document.highlights.map((h) => [h.id, h.start, h.end]), [['h1', 2, 5]]);
+  assert.deepStrictEqual(p.body.document.comments.map((x) => [x.id, x.start, x.end]), [['c1', 5, 5]]);
+});
+
 // -------------------------------------------------------------- local only
 
 test('a request naming another host is refused before anything is read', async () => {

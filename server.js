@@ -460,6 +460,194 @@ function folderOk(f) {
   return f.length > 0 && f.length <= 400 && segs.length <= 12 && segs.every((x) => x.length <= 80);
 }
 
+// A doc's comments, as the pad sends them: where each one sits (character
+// offsets, plus the words it was on, so the pad can find them again after an
+// edit made elsewhere), what it says, and whether it is done. Bounded, and
+// only these fields — nothing else rides along into documents.json.
+function cleanComments(list) {
+  const off = (n) => (Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0);
+  return list.slice(0, 300)
+    .filter((c) => c && typeof c === 'object' && typeof c.body === 'string' && c.body.trim())
+    .map((c) => ({
+      id: String(c.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 24) || Math.random().toString(36).slice(2, 12),
+      body: c.body.slice(0, 4000),
+      quote: typeof c.quote === 'string' ? c.quote.slice(0, 1000) : '',
+      start: off(c.start),
+      end: Math.max(off(c.start), off(c.end)),
+      at: Number.isFinite(c.at) ? c.at : Date.now(),
+      done: !!c.done,
+    }));
+}
+
+// A doc's highlights: spans of its text, kept beside it rather than as marks
+// in it, so the words stay exactly as they were typed.
+function cleanHighlights(list) {
+  const off = (n) => (Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0);
+  return list.slice(0, 2000)
+    .filter((h) => h && typeof h === 'object' && off(h.end) > off(h.start))
+    .map((h) => ({
+      id: String(h.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 24) || Math.random().toString(36).slice(2, 12),
+      start: off(h.start), end: off(h.end),
+      quote: typeof h.quote === 'string' ? h.quote.slice(0, 1000) : '',
+      kind: h.kind === 'strike' ? 'strike' : 'hl',     // a highlight, or words struck through
+    }));
+}
+
+// The text changed and nobody said where its marks went — Claude editing
+// through MCP, say, which knows nothing of them. So each highlight and comment
+// looks for the words it was on (its quote, or failing that what the old text
+// had there; quotes stop at 1000 characters, so only that much is compared),
+// and takes the place they appear nearest to where they would have been: the
+// old start, carried past whatever was added or removed before it. It keeps
+// its length. A highlight whose words are gone goes with them; a comment
+// stays, empty (start = end), and the pad says its words were deleted.
+function reanchorMarks(list, oldBody, newBody, keepLost) {
+  if (!Array.isArray(list) || !list.length) return list;
+  // The edit as one changed stretch: what both texts start and end with is
+  // untouched, and only the part between moved.
+  let pre = 0;
+  const most = Math.min(oldBody.length, newBody.length);
+  while (pre < most && oldBody.charCodeAt(pre) === newBody.charCodeAt(pre)) pre++;
+  let suf = 0;
+  while (suf < most - pre && oldBody.charCodeAt(oldBody.length - 1 - suf) === newBody.charCodeAt(newBody.length - 1 - suf)) suf++;
+  const delta = newBody.length - oldBody.length;
+  const tail = oldBody.length - suf;
+  // Words only added, with text after them: where exactly they went is not
+  // always certain — "cow " added in front of "cat" in "a cat" gives the same
+  // text as "ow c" added after its "c", and "cat and another cat." added to
+  // "I like cat." could have gone in front of its cat. A mark starting
+  // anywhere they could have gone stays where it was if its words are still
+  // there (the usual edit: something added after it), and otherwise takes them
+  // to be in front of it, so it keeps its own words rather than jumping to an
+  // earlier copy. (Added at the very end, which is an append, nothing before
+  // it moves.)
+  let lo = -1;
+  if (pre === tail && suf > 0) {
+    lo = tail;
+    while (lo > 0 && oldBody.charCodeAt(lo - 1) === newBody.charCodeAt(lo - 1 + delta)) lo--;
+  }
+  const carry = (x, quote) => {
+    if (lo < 0) return x <= pre ? x : x >= tail ? x + delta : pre;
+    if (x < lo) return x;
+    if (x < pre && quote && newBody.startsWith(quote, x)) return x;
+    return x + delta;
+  };
+  const out = [];
+  const moved = [];
+  list.forEach((m) => {
+    if (!m || typeof m !== 'object') return;
+    const start = Number.isFinite(m.start) ? m.start : 0;
+    const end = Number.isFinite(m.end) ? m.end : start;
+    const len = end - start;
+    // Already empty (a comment whose words went earlier): nothing to look for.
+    if (len <= 0) { if (keepLost) { const at = carry(start, ''); out.push(Object.assign({}, m, { start: at, end: at })); } return; }
+    const quote = ((typeof m.quote === 'string' && m.quote) || oldBody.slice(start, end)).slice(0, 1000);
+    let near = carry(start, quote);
+    // Inside the stretch that changed (an edit in more than one place — a
+    // heading renamed and a line added, say — makes that stretch the whole
+    // middle of the note). Its own line usually came through untouched, so
+    // the words with what stood beside them on that line say where they went,
+    // when that appears exactly once. Otherwise take the same proportion of
+    // the way through the new stretch, rather than its start: repeated lines
+    // ("Mon: review PR", "Tue: review PR") then keep their own marks instead
+    // of all landing on the first.
+    if (lo < 0 && start > pre && start < tail) {
+      const ls = oldBody.lastIndexOf('\n', start - 1) + 1;
+      const le0 = oldBody.indexOf('\n', end), le = le0 < 0 ? oldBody.length : le0;
+      const b4 = oldBody.slice(Math.max(ls, start - 80), start);
+      const af = oldBody.slice(end, Math.max(end, Math.min(le, end + 80)));
+      const words = oldBody.slice(start, end);
+      let found = -1;
+      for (const [x, y] of [[b4, af], [b4, ''], ['', af]]) {
+        if (!x && !y) continue;
+        const f = x + words + y, i = newBody.indexOf(f);
+        if (i >= 0 && newBody.indexOf(f, i + 1) < 0) { found = i + x.length; break; }
+      }
+      const span = tail - pre, newSpan = Math.max(0, span + delta);
+      near = found >= 0 ? found : pre + Math.round((start - pre) * newSpan / span);
+    }
+    // The nearest copy on either side of where it should be. Looking outward
+    // from there, rather than at every copy, keeps a one-letter quote in a
+    // long note cheap.
+    const after = quote ? newBody.indexOf(quote, near) : -1;
+    const before = quote && near > 0 ? newBody.lastIndexOf(quote, near - 1) : -1;
+    const at = after < 0 ? before : before < 0 ? after : (near - before <= after - near ? before : after);
+    if (at >= 0) { out.push(Object.assign({}, m, { start: at, end: at + len })); moved.push(Math.abs(at - near)); }
+    else if (keepLost) { out.push(Object.assign({}, m, { start: near, end: near })); moved.push(0); }
+  });
+  if (keepLost) return out;
+  // Two highlights of one kind that found the very same words: one of them
+  // lost its own ("cat cat" → "dog cat") and fell onto its neighbour's. The
+  // one that had to move least keeps the place; the other's words are gone.
+  const best = new Map();
+  const key = (m) => m.kind + ':' + m.start + ':' + m.end;
+  out.forEach((m, i) => { const b = best.get(key(m)); if (b == null || moved[i] < moved[b]) best.set(key(m), i); });
+  return out.filter((m, i) => best.get(key(m)) === i);
+}
+
+// Marks sent by a page that had not yet seen the latest text (Claude changed
+// it a moment before, say) carry offsets into the text that page had. Each
+// one whose words are not where it says is looked for by its words, the copy
+// nearest where it was; a highlight whose words are nowhere goes, a comment
+// stays (clampMarks keeps it in range). Marks that match — every normal save
+// — are left exactly as sent.
+function refindSent(list, text, keepLost) {
+  return list.map((m) => {
+    if (!m.quote || text.slice(m.start, m.end).slice(0, 1000) === m.quote) return m;
+    let best = -1;
+    for (let i = text.indexOf(m.quote); i >= 0; i = text.indexOf(m.quote, i + 1)) {
+      if (best < 0 || Math.abs(i - m.start) < Math.abs(best - m.start)) best = i;
+      if (i > m.start && best >= 0 && i - m.start > Math.abs(best - m.start)) break;   // only further from here
+    }
+    if (best < 0) return keepLost ? m : null;
+    const len = m.end > m.start ? m.end - m.start : m.quote.length;
+    return Object.assign({}, m, { start: best, end: best + len });
+  }).filter(Boolean);
+}
+
+// Offsets past the end of the text point at nothing. A highlight left with no
+// words goes; a comment stays, at the end.
+function clampMarks(list, max, keepEmpty) {
+  if (!Array.isArray(list)) return list;
+  const at = (n) => Math.min(Math.max(0, Number.isFinite(n) ? n : 0), max);
+  return list
+    .map((m) => (m && typeof m === 'object' ? Object.assign({}, m, { start: at(m.start), end: Math.max(at(m.start), at(m.end)) }) : null))
+    .filter((m) => m && (keepEmpty || m.end > m.start));
+}
+
+// Where q (already lower-cased) first appears in text, case aside, as an
+// offset into text itself. A few letters lower-case to two characters
+// (İ → i̇), which pushes every later offset in the lowered copy along, so
+// then the place is walked back to where it is in the original.
+function foldedIndexOf(text, q) {
+  const low = text.toLowerCase();
+  const at = low.indexOf(q);
+  if (at < 0 || low.length === text.length) return at;
+  let li = 0;
+  for (let i = 0; i < text.length;) {
+    const ch = String.fromCodePoint(text.codePointAt(i));
+    const n = ch.toLowerCase().length;
+    if (li + n > at) return i;
+    li += n; i += ch.length;
+  }
+  return text.length;
+}
+
+// About 80 characters of a note, on one line, with … where it was cut:
+// around offset at (the words a search found), or how it begins when at is
+// -1. Near the end there is less to show after the words, so more is shown
+// before them; an emoji is never cut in half.
+function snippetAround(text, at, len) {
+  const SIZE = 80;
+  let from = at >= 0 ? Math.max(0, at - 30) : 0;
+  let to = Math.min(text.length, Math.max(from + SIZE, at >= 0 ? at + len + 10 : 0));
+  if (to === text.length) from = Math.max(0, Math.min(from, to - SIZE));
+  const low = (i) => { const c = text.charCodeAt(i); return c >= 0xdc00 && c <= 0xdfff; };
+  if (from > 0 && low(from)) from--;
+  if (to < text.length && low(to)) to++;
+  return (from > 0 ? '…' : '') + text.slice(from, to).replace(/\s+/g, ' ').trim() + (to < text.length ? '…' : '');
+}
+
 function docSummary(d) {
   return {
     id: d.id, title: d.title || 'Untitled', tags: d.tags || [], folder: d.folder || '',
@@ -553,6 +741,9 @@ const MIME = {
   '.css': 'text/css',
   '.js': 'text/javascript',
   '.json': 'application/json',
+  // The logo, and any other picture the pages carry.
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
 };
 
 function serveStatic(req, res) {
@@ -1653,15 +1844,13 @@ const server = http.createServer((req, res) => {
           const inTitle = (d.title || '').toLowerCase().includes(q);
           const inTags = (d.tags || []).some((t) => String(t).toLowerCase().includes(q));
           const body = readDocBody(d.id);
-          const at = body.toLowerCase().indexOf(q);
+          const at = foldedIndexOf(body, q);
           if (!inTitle && !inTags && at < 0) return;
           const s = docSummary(d);
-          if (at >= 0) {
-            const from = Math.max(0, at - 40);
-            s.snippet = (from > 0 ? '…' : '') +
-              body.slice(from, at + q.length + 60).replace(/\s+/g, ' ').trim() +
-              (at + q.length + 60 < body.length ? '…' : '');
-          }
+          // A little of the note, so a result says why it is one: around the
+          // first place the words appear, or — when only the title or a tag
+          // matched — how the note begins.
+          s.snippet = snippetAround(body, at, q.length);
           s.matchedTitle = inTitle; s.matchedTags = inTags;
           out.push(s);
         });
@@ -1692,7 +1881,8 @@ const server = http.createServer((req, res) => {
         writeDocs(docs);
         const content = typeof p.content === 'string' ? p.content : '';
         writeDocBody(id, content);
-        return sendJSON(res, 201, { document: Object.assign(docSummary(d), { content }) });
+        // The same shape a read gives, so whoever made it can treat it as one.
+        return sendJSON(res, 201, { document: Object.assign(docSummary(d), { content, comments: [], highlights: [] }) });
       });
       return;
     }
@@ -1713,14 +1903,24 @@ const server = http.createServer((req, res) => {
     const doc = docs[idx];
 
     if (!sub && req.method === 'GET') {
-      return sendJSON(res, 200, { document: Object.assign(docSummary(doc), { content: readDocBody(id) }) });
+      return sendJSON(res, 200, { document: Object.assign(docSummary(doc), { content: readDocBody(id), comments: doc.comments || [], highlights: doc.highlights || [] }) });
     }
 
     if (!sub && req.method === 'PUT') {
       readBody(req, (err, body) => {
         if (err) return sendJSON(res, 413, { error: 'too large' });
         let p; try { p = JSON.parse(body); } catch { return sendJSON(res, 400, { error: 'bad body' }); }
-        const contentChanged = typeof p.content === 'string' && p.content !== readDocBody(id);
+        // Read everything again now that the body is here. The copy read above
+        // is from before it arrived, and the pad sends its text and its marks
+        // as two saves that can land together: writing the older copy back
+        // would undo the other save, and could even move the version backwards.
+        // From here to the write is synchronous, so nothing can slip between.
+        const docs = readDocs();
+        const idx = docs.findIndex((d) => d.id === id);
+        if (idx < 0) return sendJSON(res, 404, { error: 'not found' });
+        const doc = docs[idx];
+        const oldBody = readDocBody(id);
+        const contentChanged = typeof p.content === 'string' && p.content !== oldBody;
         const titleChanged = typeof p.title === 'string' && p.title !== doc.title;
         // Optimistic concurrency, as in the reference: an edit that started
         // from an older version loses rather than silently overwriting.
@@ -1733,13 +1933,22 @@ const server = http.createServer((req, res) => {
         if (typeof p.content === 'string' && p.content.length > MAX_DOC_BYTES) {
           return sendJSON(res, 413, { error: 'document too large' });
         }
-        if (contentChanged || titleChanged) snapshotDocVersion(id, doc, readDocBody(id));
+        if (contentChanged || titleChanged) snapshotDocVersion(id, doc, oldBody);
         if (typeof p.title === 'string') doc.title = p.title.slice(0, 300) || 'Untitled';
         if (Array.isArray(p.tags)) doc.tags = p.tags.slice(0, 30);
         if (typeof p.folder === 'string') doc.folder = cleanFolder(p.folder);
         if (typeof p.pinned === 'boolean') doc.pinned = p.pinned;
         // Not a content change: it moves no version and snapshots nothing.
         if (typeof p.language === 'string' && /^[a-z0-9+#-]{0,32}$/.test(p.language)) doc.language = p.language;
+        // Comments are not a content change either: no version, no snapshot.
+        const newBody = typeof p.content === 'string' ? p.content : oldBody;
+        if (Array.isArray(p.comments)) doc.comments = refindSent(cleanComments(p.comments), newBody, true);
+        else if (contentChanged && doc.comments) doc.comments = reanchorMarks(doc.comments, oldBody, newBody, true);
+        if (Array.isArray(p.highlights)) doc.highlights = refindSent(cleanHighlights(p.highlights), newBody, false);
+        else if (contentChanged && doc.highlights) doc.highlights = reanchorMarks(doc.highlights, oldBody, newBody, false);
+        // Whoever sent them, offsets past the end of the text point at nothing.
+        if (doc.comments) doc.comments = clampMarks(doc.comments, newBody.length, true);
+        if (doc.highlights) doc.highlights = clampMarks(doc.highlights, newBody.length, false);
         ['projectId', 'learningId', 'taskId', 'ideaId'].forEach((k) => {
           if (k in p) doc[k] = p[k] || null;
         });
@@ -1747,7 +1956,7 @@ const server = http.createServer((req, res) => {
         if (contentChanged || titleChanged) doc.version = (doc.version || 1) + 1;
         doc.updatedAt = Date.now();
         docs[idx] = doc; writeDocs(docs);
-        return sendJSON(res, 200, { document: Object.assign(docSummary(doc), { content: readDocBody(id) }) });
+        return sendJSON(res, 200, { document: Object.assign(docSummary(doc), { content: readDocBody(id), comments: doc.comments || [], highlights: doc.highlights || [] }) });
       });
       return;
     }

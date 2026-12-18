@@ -50,6 +50,9 @@ contextBridge.exposeInMainWorld('tn', {
     return () => ipcRenderer.removeListener('update:progress', h);
   },
 
+  // Undo / Redo from the app menu (see buildMenu in main.js)
+  onEdit: (cb) => ipcRenderer.on('edit:do', (_e, action) => cb(action)),
+
   // Quick Capture window
   closeCapture: () => ipcRenderer.send('capture:close'),
   captureSaved: (payload) => ipcRenderer.send('capture:saved', payload),

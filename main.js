@@ -1,6 +1,7 @@
 // Electron main process — wraps the local Task Notes server in a native window,
-// plus a small always-on-top Focus companion window.
-const { app, BrowserWindow, shell, ipcMain, screen, globalShortcut, Notification, dialog, Tray, nativeImage, nativeTheme } = require('electron');
+// plus a small always-on-top Focus companion window (switched off now that
+// Focus is gone from the app; see focusShellOn).
+const { app, BrowserWindow, shell, ipcMain, screen, globalShortcut, Notification, dialog, Tray, nativeImage, nativeTheme, Menu } = require('electron');
 const https = require('https');
 const path = require('path');
 const os = require('os');
@@ -74,7 +75,15 @@ function createWindow(port) {
   win.on('blur', () => { if (!quitting) sync.syncNow('blur'); });
 }
 
+// Focus was taken out of the app, and with it the menu-bar timer and this
+// floating one. Their code stays, switched off: TN_TRAY=1 brings both back
+// (the tray tests set it, so the code keeps being exercised). Without it
+// nothing opens the floating timer — not a session left running on disk from
+// before, nor a stray message from a page.
+function focusShellOn() { return process.env.TN_TRAY === '1'; }
+
 function createMini() {
+  if (!focusShellOn()) return;
   if (mini && !mini.isDestroyed()) { mini.showInactive(); return; }
   const saved = readMiniState();
   const disp = screen.getPrimaryDisplay().workArea;
@@ -366,7 +375,8 @@ let trayDiskTimer = null;
 function trayFollowDisk(on) {
   clearInterval(trayDiskTimer);
   trayDiskTimer = null;
-  if (!on) return;
+  // No menu-bar timer (see focusShellOn), nothing to keep up to date.
+  if (!on || !tray) return;
   const poll = () => applyTrayState(trayStateFromDisk());
   poll();
   trayDiskTimer = setInterval(poll, TRAY_POLL_MS);
@@ -387,7 +397,7 @@ function applyTrayState(state) {
   // Only (re)start the tick when the running-ness actually changes. The disk
   // poll calls this every 2s, and tearing the 1s interval down and up each time
   // would make the seconds visibly stutter.
-  const shouldTick = !!(trayState.active && trayState.runningSince);
+  const shouldTick = !!(tray && trayState.active && trayState.runningSince);
   if (shouldTick !== !!trayTimer) {
     clearInterval(trayTimer);
     trayTimer = shouldTick ? setInterval(paintTray, 1000) : null;
@@ -457,12 +467,48 @@ ipcMain.on('capture:saved', (_e, payload) => {
   if (win && !win.isDestroyed()) win.webContents.send('capture:new', payload);
 });
 
+// The app menu. Electron's stock Undo and Redo hand ⌘Z to the browser's own
+// undo, which the note's editor (Monaco) never hears — so ⌘Z did nothing in a
+// note. These send it to the page instead, which knows whether it belongs to
+// the editor (and its highlights and comments) or to a plain field. Other
+// windows (quick capture, the mini timer) only have plain fields: for them
+// the browser's undo is right.
+function buildMenu() {
+  if (!Menu || typeof Menu.buildFromTemplate !== 'function') return;
+  const edit = (action) => (_item, focused) => {
+    const w = focused || BrowserWindow.getFocusedWindow();
+    if (!w || w.isDestroyed()) return;
+    if (w === win) w.webContents.send('edit:do', action);
+    else w.webContents[action]();
+  };
+  const mac = process.platform === 'darwin';
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(mac ? [{ role: 'appMenu' }] : []),
+    { role: 'fileMenu' },
+    { label: 'Edit', submenu: [
+      { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: edit('undo') },
+      { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', click: edit('redo') },
+      { type: 'separator' },
+      { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' },
+      { role: 'delete' }, { role: 'selectAll' },
+    ] },
+    { role: 'viewMenu' },
+    { role: 'windowMenu' },
+  ]));
+}
+
 app.whenReady().then(async () => {
   // Pull BEFORE anything reads a file. server.js caches nothing, but the
   // renderer loads the day as soon as the window opens and then writes the
   // whole array back — so a pull that landed a second late would be read over
   // and lost. Time-boxed: starting with yesterday's data is recoverable,
   // starting ten seconds late just looks broken.
+  // Run from source, the Dock would show Electron's own icon; show ours.
+  // (A built app carries it in its bundle already.)
+  if (!app.isPackaged && app.dock && typeof app.dock.setIcon === 'function') {
+    try { app.dock.setIcon(path.join(__dirname, 'build', 'icon_1024.png')); } catch {}
+  }
+  buildMenu();
   sync.init(process.env.TASKNOTES_DATA);
   await sync.pullFirst(8000);
 
@@ -478,7 +524,7 @@ app.whenReady().then(async () => {
     // removed on quit, so a stale file means "not running".
     if (server.writePortFile) server.writePortFile(appPort);
     createWindow(appPort);
-    createTray();
+    if (focusShellOn()) createTray();
     clearInterval(syncTimer);
     syncTimer = setInterval(() => { if (!quitting) sync.syncNow('timer'); }, SYNC_EVERY_MS);
   });

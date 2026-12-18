@@ -1,5 +1,10 @@
 // Exercises the tray's own copy of the clock against a stubbed Tray, so the
 // display rules are checked without a menu bar.
+//
+// Focus is gone from the app, so main.js only makes the menu-bar timer (and
+// the floating one) when TN_TRAY=1. Set before main.js is loaded, so the code
+// that stays switched off is still checked here.
+process.env.TN_TRAY = '1';
 const test = require('node:test');
 const assert = require('node:assert');
 const Module = require('module');
@@ -46,7 +51,7 @@ const stubs = {
   },
   Notification: { isSupported: () => false }, dialog: {},
   ipcMain: { on(ch, fn) { (this._h || (this._h = {}))[ch] = fn; }, handle() {} },
-  Tray: function () { return stubTray; },
+  Tray: function () { stubs._trayMade = true; return stubTray; },
   nativeImage: { createFromBuffer: () => ({ addRepresentation() {}, setTemplateImage() {} }) },
   // main.js picks the window's first colour from it before the page can.
   nativeTheme: { shouldUseDarkColors: true, themeSource: 'system' },
@@ -75,8 +80,12 @@ require(path.join(__dirname, '..', 'main.js'));
 Module._load = origLoad;
 
 // Startup is async (whenReady → pullFirst → listen), so wait for the tray.
+// Wait for the tray itself, not a fixed time: on a busy machine (the whole
+// suite starting at once) a short timer can fire before startup's
+// setImmediate has run, and every test then saw no tray at all.
 test.before(async () => {
   for (let i = 0; i < 50 && !stubs.ipcMain._h['focus:state']; i++) await new Promise((r) => setImmediate(r));
+  for (let i = 0; i < 300 && !stubs._trayMade; i++) await new Promise((r) => setTimeout(r, 10));
   await new Promise((r) => setTimeout(r, 30));
 });
 const push = (...a) => stubs.ipcMain._h['focus:state'](...a);

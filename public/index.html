@@ -102,17 +102,29 @@
   /* Taken out of the app for good (see GONE in the script). */
   [data-gone], #esFocus { display: none !important; }
 
-  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;
-    -webkit-app-region: drag; }
+  /* The header wraps rather than overflowing: the controls are flex items of
+     the header itself (.head-right only groups them in the markup), so when
+     the row is full the last ones move down to a second row, still on the
+     right, instead of running off the edge of the window. */
+  header { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+    gap: 10px 6px; margin-bottom: 4px; -webkit-app-region: drag; }
   /* Everything interactive opts back out, or it would just move the window. */
-  header h1, header .head-right, header button, header input, header .search-wrap, header svg,
-  header .count { -webkit-app-region: no-drag; }
+  header h1, header .head-right, header button, header input, header select, header .theme-pick,
+  header .search-wrap, header svg, header .count { -webkit-app-region: no-drag; }
+  /* When one row cannot hold it all (fitHeader decides, from the real
+     widths — a long theme name or sync state counts): the title and search
+     on the first row, every button on the second, right-aligned. Two tidy
+     rows rather than one lone button dropped below. The break is an
+     invisible full-width item ordered between them. */
+  header.two-rows::after { content: ""; flex-basis: 100%; height: 0; order: 1; }
+  header.two-rows .head-right > :not(.search-wrap) { order: 2; }
   /* A little breathing room at the very top that is draggable too, so there is
      always somewhere to grab even when the header is crowded. */
   .titlebar-grab { position: fixed; top: 0; left: 0; right: 0; height: 26px; z-index: 5;
     -webkit-app-region: drag; pointer-events: none; }
-  header h1 { font-size: 11.5px; font-weight: 650; letter-spacing: 1.4px; color: var(--muted);
-    margin: 0; text-transform: uppercase; opacity: .85; }
+  header h1 .logo { width: 30px; height: 30px; flex-shrink: 0; margin: -6px 0; }
+  header h1 { display: flex; align-items: center; gap: 9px; white-space: nowrap; font-size: 11.5px; font-weight: 650; letter-spacing: 1.4px; color: var(--muted);
+    margin: 0 auto 0 0; text-transform: uppercase; opacity: .85; }
   .count { font-size: 13px; color: var(--muted); }
 
   .datebar {
@@ -125,10 +137,11 @@
   .datebar .sub { font-size: 13px; color: var(--muted); font-weight: 500; margin-top: 2px; }
   .navbtn {
     background: var(--panel); border: 1px solid var(--line); color: var(--text);
-    width: 38px; height: 38px; border-radius: 10px; cursor: pointer; font-size: 18px;
+    width: 40px; height: 40px; border-radius: 11px; cursor: pointer; font-size: 22px;
     display: grid; place-items: center; transition: .15s;
   }
   .navbtn:hover { background: var(--panel-2); border-color: var(--accent); }
+  .daynav { display: flex; gap: 6px; flex-shrink: 0; }
   .today-pill {
     background: transparent; border: 1px solid var(--line); color: var(--muted);
     padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600;
@@ -146,13 +159,17 @@
   #newTask:focus { border-color: var(--accent); background: var(--panel-2); }
   #newTask::placeholder { color: var(--muted); }
   .addbtn {
-    background: var(--accent); border: none; color: var(--on-accent); padding: 0 20px; border-radius: 12px;
-    font-size: 20px; font-weight: 600; cursor: pointer; transition: .15s;
+    background: var(--accent); border: none; color: var(--on-accent); padding: 0 18px; border-radius: 12px;
+    font-size: 14.5px; font-weight: 650; cursor: pointer; transition: .15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   }
   .addbtn:hover { filter: brightness(1.1); }
   .addbtn:active { transform: scale(.97); }
 
-  .head-right { display: flex; align-items: center; gap: 14px; }
+  .head-right { display: contents; }
+  /* The day's progress is in the footer; repeated up here it only crowded
+     the buttons. */
+  header .count { display: none; }
   .summary-btn {
     background: var(--panel); border: 1px solid var(--line); color: var(--text);
     font-family: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 13px;
@@ -419,7 +436,7 @@
   .age-tag.warn { color: var(--c-f5a623); background: rgba(245,166,35,.13); border-color: rgba(245,166,35,.32); }
   .kcol-head { display: flex; align-items: center; gap: 8px; padding: 3px 5px 4px; }
   .kcol-dot { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
-  .kcol-title { font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+  .kcol-title { font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--col, var(--muted)); }
   .kcol-count {
     margin-left: auto; font-size: 11.5px; color: var(--muted); background: var(--panel-2);
     border: 1px solid var(--line); padding: 1px 8px; border-radius: 99px; min-width: 22px; text-align: center;
@@ -629,6 +646,21 @@
     background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
     padding: 8px 16px; border-radius: 20px; font-size: 12px; opacity: 0; transition: .3s; pointer-events: none; }
   .saved.show { opacity: 1; }
+  /* Undo after a delete. Sits where "Saved" does, but takes clicks. */
+  .undo-toast { position: fixed; bottom: 74px; left: 50%; transform: translateX(-50%); z-index: 810;
+    display: flex; align-items: center; gap: 12px; max-width: min(520px, calc(100vw - 32px));
+    background: var(--panel-3); border: 1px solid var(--line-2); color: var(--text); box-shadow: var(--shadow);
+    padding: 7px 7px 7px 16px; border-radius: 12px; font-size: 13px; animation: fadeIn .2s ease; }
+  .undo-toast.hidden { display: none; }
+  /* The delete's own "Saved" would sit underneath it in the same spot. */
+  body:has(.undo-toast:not(.hidden)) .saved { opacity: 0; }
+  .undo-toast #undoText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .undo-toast button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+    border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--accent);
+    font-family: var(--ui); font-size: 13px; font-weight: 650; cursor: pointer; flex-shrink: 0; }
+  .undo-toast button:hover { border-color: var(--accent); }
+  .undo-toast svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; }
 
   .progress {
     position: fixed; bottom: 0; left: 0; right: 0;
@@ -953,11 +985,14 @@
   }
   .search-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,155,255,.18), var(--glass-hi); }
   .search-wrap svg { flex-shrink: 0; opacity: .6; }
+  /* One width, focused or not: growing on focus pushed the buttons beside it
+     off the end of the header. Its height matches the buttons (34px). */
+  .search-wrap { height: 34px; padding: 0 12px; }
   #searchInput {
     background: transparent; border: none; outline: none; color: var(--text);
-    font-family: inherit; font-size: 13.5px; width: 150px; transition: width .2s;
+    font-family: inherit; font-size: 13.5px; width: 142px; padding: 0; height: 100%;
   }
-  #searchInput:focus { width: 200px; }
+  #searchInput:focus { width: 142px; background: transparent; box-shadow: none; }
   #searchInput::placeholder { color: var(--muted); }
   .search-clear { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; display: none; }
   .search-wrap.has-q .search-clear { display: block; }
@@ -1118,9 +1153,9 @@
   .mainnav::-webkit-scrollbar { display: none; }
   .nav-btn { display: flex; align-items: center; gap: 6px; white-space: nowrap;
     background: transparent; border: none; color: var(--muted); font-family: inherit;
-    font-size: 13px; font-weight: 600; padding: 9px 11px; border-radius: 9px; cursor: pointer; transition: .15s; }
+    font-size: 14.5px; font-weight: 600; padding: 10px 15px; border-radius: 10px; cursor: pointer; transition: .15s; }
   .nav-btn { letter-spacing: .1px; }
-  .nav-btn .ico { width: 15px; height: 15px; flex-shrink: 0; opacity: .75; }
+  .nav-btn .ico { width: 18px; height: 18px; flex-shrink: 0; opacity: .75; }
   .nav-btn:hover { color: var(--text); background: var(--panel-2); }
   .nav-btn:hover .ico { opacity: 1; }
   /* The active tab used to be a filled blue slab, which shouted over
@@ -1497,12 +1532,35 @@
   .mcp-pill.icon.spin { pointer-events: none; opacity: .7; }
   .mcp-pill.icon.spin span, .mcp-pill.icon.spin { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* Buttons say what they do — an icon and a word — at a size you can hit. */
+  .mcp-pill, .summary-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px;
+    font-size: 13.5px; font-weight: 600; letter-spacing: 0; border-radius: 10px; white-space: nowrap; }
+  .mcp-pill svg, .summary-btn svg, .addbtn svg, .capture-fab svg { width: 16px; height: 16px; flex-shrink: 0; fill: none;
+    stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  #verPill[hidden] { display: none; }
+  /* Sync's state is a status, not a button: a dot and a word in quiet text
+     beside the real button ("Sync now"). Still clickable for the details. */
+  .mcp-pill.sync-status { background: none; border-color: transparent; padding: 0 6px; gap: 6px;
+    font-weight: 550; color: var(--muted); }
+  .mcp-pill.sync-status:hover { color: var(--text); border-color: transparent; background: none;
+    text-decoration: underline; text-underline-offset: 3px; }
+  .mcp-pill.sync-status.live { color: var(--muted); }
+  #syncNowBtn.spin { pointer-events: none; opacity: .7; }
+  #syncNowBtn.spin svg { animation: spin 1s linear infinite; }
   @media (prefers-reduced-motion: reduce) { .mcp-pill.icon.spin { animation: none; } }
   .mcp-dot { width: 7px; height: 7px; border-radius: 50%; background: #6b7285; flex-shrink: 0; }
   .mcp-pill.live .mcp-dot { background: var(--green, #3fb27f); }
   .mcp-pill.live { color: var(--text); }
   .mcp-pill.warn .mcp-dot { background: #f5a623; }
   .mcp-modal { max-width: 760px; }
+  .mcp-details { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+  .mcp-details > summary { cursor: pointer; font-size: 12.5px; font-weight: 650; color: var(--muted);
+    list-style: none; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+  .mcp-details > summary::-webkit-details-marker { display: none; }
+  .mcp-details > summary::before { content: '›'; display: inline-block; transition: transform var(--t-fast); }
+  .mcp-details[open] > summary::before { transform: rotate(90deg); }
+  .mcp-details > summary:hover { color: var(--text); }
+  .mcp-details:not([open]) > summary { margin-bottom: 0; }
   .mcp-state { font-size: 12px; color: var(--muted); margin-left: 2px; }
   .mcp-sec { margin-bottom: 26px; }
   .mcp-sec:last-child { margin-bottom: 4px; }
@@ -1619,6 +1677,7 @@
     transition: width .45s cubic-bezier(.22,1,.36,1); }
 
   .ck-add { display: flex; gap: 8px; align-items: center; }
+  .ck-add .addbtn, .bl-add .addbtn { height: 38px; }
   .ck-add input.ck-new { flex: 1; }
   /* The repeat switch IS the question "again tomorrow, or just this once?" —
      it sits in the add row so the choice is made while typing, not after. */
@@ -1643,8 +1702,11 @@
   .ck-mode.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   .ck-days { display: none; gap: 5px; flex-basis: 100%; margin-top: 3px; }
   .ck-days.show { display: flex; }
-  .ck-day { width: 30px; height: 28px; border-radius: 8px; font-family: var(--ui); font-size: 11px;
+  /* The size of the other new buttons, so a day is as easy to hit as "Add". */
+  .ck-day { min-width: 38px; height: 34px; padding: 0 8px; border-radius: 10px; font-family: var(--ui);
+    font-size: 12.5px; font-weight: 600;
     border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+  .ck-day:hover { color: var(--text); border-color: var(--line-2); }
   .ck-day.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
 
   .ck-list { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
@@ -1656,12 +1718,12 @@
 
   /* The box. A real <button>, so it is reachable by keyboard and reads as a
      control; the native checkbox cannot be drawn like this. */
-  .ck-box { flex-shrink: 0; width: 21px; height: 21px; border-radius: 7px; padding: 0; cursor: pointer;
+  .ck-box { flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; padding: 0; cursor: pointer;
     border: 1.5px solid var(--line-2); background: var(--panel); display: grid; place-items: center;
     transition: background .2s, border-color .2s, transform .12s; }
   .ck-box:hover { border-color: var(--accent); }
   .ck-box:active { transform: scale(.88); }
-  .ck-box svg { width: 13px; height: 13px; display: block; }
+  .ck-box svg { width: 15px; height: 15px; display: block; }
   .ck-box path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
     stroke-dasharray: 20; stroke-dashoffset: 20; }
   .ck-row.on .ck-box { background: #4ab87a; border-color: #4ab87a; }
@@ -1685,10 +1747,12 @@
   .ck-badge { flex-shrink: 0; font-size: 10.5px; font-weight: 600; color: var(--muted);
     border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
   .ck-row.on .ck-badge { opacity: .45; }
-  .ck-del { flex-shrink: 0; width: 26px; height: 26px; border-radius: var(--r-sm); border: 1px solid transparent;
-    background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1;
-    opacity: 0; transition: opacity var(--t-fast), color var(--t-fast); }
-  .ck-row:hover .ck-del { opacity: 1; }
+  /* Always there, quietly: a remove button that only appears on hover is one
+     you cannot find on a trackpad you are not touching. */
+  .ck-del { flex-shrink: 0; width: 28px; height: 28px; border-radius: var(--r-sm); border: 1px solid transparent;
+    background: none; color: var(--muted); cursor: pointer; font-size: 12.5px; line-height: 1;
+    opacity: .55; transition: opacity var(--t-fast), color var(--t-fast); }
+  .ck-row:hover .ck-del, .ck-del:focus-visible { opacity: 1; }
   .ck-del:hover { color: var(--c-ff8f8f); border-color: rgba(255,107,129,.4); }
   .ck-empty { font-size: 12.5px; color: var(--muted); padding: 12px 2px 6px; }
   @media (prefers-reduced-motion: reduce) {
@@ -2806,11 +2870,15 @@
      slim strip stays at the top, to hold the traffic lights and drag the
      window by; the way back to the app is in the pad's own sidebar. */
   body.doc-full .wrap > header, body.doc-full .mainnav, body.doc-full #pageTabsBar { display: none !important; }
-  body.doc-full .wrap > #page-docs { position: fixed; top: 30px; left: 0; right: 0; bottom: 0; height: auto;
-    min-height: 0; z-index: 90; border: 0; border-radius: 0; }
-  body.doc-full::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 30px; z-index: 89;
+  body.doc-full .wrap > #page-docs { position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: auto;
+    min-height: 0; z-index: 90; border: 0; border-radius: 0; margin: 0; }
+  /* The strip is only for the desktop app, whose window has no title bar of
+     its own. In a browser there are no traffic lights to clear and nothing
+     to drag, so the Doc starts at the very top. */
+  html.desktop body.doc-full .wrap > #page-docs { top: 30px; }
+  html.desktop body.doc-full::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 30px; z-index: 89;
     background: var(--side, var(--bg)); border-bottom: 1px solid var(--line); }
-  body.doc-full .titlebar-grab { z-index: 91; height: 30px; }
+  html.desktop body.doc-full .titlebar-grab { z-index: 91; height: 30px; }
   /* That row was a window drag handle because it used to be the top of the
      window, and it cleared the traffic lights for the same reason. */
   .wrap > #page-docs .ws-tabrow { -webkit-app-region: no-drag; }
@@ -3547,11 +3615,15 @@
     opacity: 0; padding: 2px 4px; }
   .docsec-row:hover .dr-x { opacity: .6; }
   .docsec-row .dr-x:hover { opacity: 1; color: var(--danger); }
-  .capture-fab { position: fixed; right: 22px; bottom: 22px; z-index: 50; width: 46px; height: 46px;
-    border-radius: 50%; background: var(--accent); border: none; color: var(--on-accent); font-size: 21px; cursor: pointer;
+  .capture-fab { position: fixed; right: 22px; bottom: 22px; z-index: 50; height: 46px; padding: 0 20px 0 16px;
+    display: inline-flex; align-items: center; gap: 8px; font-family: var(--ui); font-weight: 650;
+    border-radius: 23px; background: var(--accent); border: none; color: var(--on-accent); font-size: 15px; cursor: pointer;
     box-shadow: 0 8px 26px rgba(124,155,255,.4); transition: transform var(--t-fast) var(--ease-spring); }
   .capture-fab:hover { transform: scale(1.07); }
   body.page-open .capture-fab { display: none; }
+  /* Below this width the footer's percentage reaches the right-hand corner the
+     pill sits in, so the pill steps up to sit just above the footer instead. */
+  @media (max-width: 1400px) { .capture-fab { bottom: 74px; } }
   @media (max-width: 720px) {
     .sr-acts { flex-wrap: wrap; }
   }
@@ -3781,9 +3853,33 @@
 
   /* The theme menu. A real <select>: every theme is reachable by keyboard
      and read out properly, and macOS draws the list. */
-  .theme-pick select { font-size: 12px; padding: 5px 26px 5px 10px; border-radius: 99px; max-width: 150px;
+  /* Never capped: the chosen theme's whole name shows (see fitThemePick). */
+  .theme-pick select { font-size: 12px; padding: 5px 26px 5px 10px; border-radius: 99px;
     background-color: var(--panel); border-color: var(--line); color: var(--muted); cursor: pointer; }
   .theme-pick select:hover { color: var(--text); border-color: var(--line-2); }
+
+  /* Small coloured text on a light theme. A status colour or a pastel accent
+     on its own is a tint, and at 11–12px it fell under 4.5:1 (Strawberry
+     Milk's pink date chips most of all). Mixed into the theme's own text
+     colour it keeps its hue and reads. */
+  html[data-mode="light"] .kcol-title { color: color-mix(in srgb, var(--col, var(--muted)) 55%, var(--text)); }
+  html[data-mode="light"] .tm-chip.pickup { color: color-mix(in srgb, var(--accent) 45%, var(--text)); }
+  html[data-mode="light"] .tm-chip.pickup.overdue { color: color-mix(in srgb, var(--danger) 70%, var(--text)); }
+  /* The dark themes had the same trouble the other way round: Dark's and One
+     Dark's deep blue accent on a dark chip was under 3:1, and Nord's column
+     titles under 4.5. Lifted toward the theme's text colour the same way. */
+  html[data-mode="dark"] .kcol-title { color: color-mix(in srgb, var(--col, var(--muted)) 72%, var(--text)); }
+  html[data-mode="dark"] .tm-chip.pickup { color: color-mix(in srgb, var(--accent) 38%, var(--text)); }
+  html[data-mode="dark"] .tm-chip.pickup.overdue { color: color-mix(in srgb, var(--danger) 50%, var(--text)); }
+  /* The muted chips beside the date (estimate, person, priority) sat just
+     under 4.5:1 on Light, Solarized Light and Nord. */
+  .card :is(.est-chip:not(:hover), .chip) { color: color-mix(in srgb, var(--muted) 70%, var(--text)); }
+  .card .prio-tag.high { color: color-mix(in srgb, var(--c-ff8f8f) 70%, var(--text)); }
+
+  /* Date fields draw their calendar icon from color-scheme. On a dark theme
+     it has to say dark, or the icon is drawn dark on a dark field. */
+  html[data-mode="dark"] input[type="date"], html[data-mode="dark"] input[type="time"],
+  html[data-mode="dark"] input[type="datetime-local"] { color-scheme: dark; }
 </style>
 </head>
 <body>
@@ -3791,22 +3887,22 @@
 <div class="titlebar-grab"></div>
 <div class="wrap">
   <header>
-    <h1>Task Notes</h1>
+    <h1><img class="logo" src="/logo.svg" alt="" width="30" height="30" />Task Notes</h1>
     <div class="head-right">
       <div class="search-wrap" id="searchWrap">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20.5 20.5l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="searchInput" placeholder="Search tasks…" autocomplete="off" />
+        <input id="searchInput" placeholder="Search today's tasks…" autocomplete="off" />
         <button class="search-clear" id="searchClear" title="Clear">✕</button>
       </div>
       <span class="count" id="count"></span>
       <button class="summary-btn" id="calendarBtn" style="display:none">📅 Calendar</button>
       <label class="theme-pick" title="Theme"><span class="nu-sr">Theme</span><select id="themePick" aria-label="Theme"></select></label>
-      <button class="mcp-pill" id="syncPill" title="Data sync"><span class="mcp-dot" id="syncDot"></span><span id="syncLabel">Sync</span></button>
-      <button class="mcp-pill icon" id="syncNowBtn" title="Pull and push now" aria-label="Sync now">⟳</button>
-      <button class="mcp-pill icon" id="settingsBtn" title="Settings" aria-label="Settings">⚙</button>
-      <button class="mcp-pill" id="verPill" title="App version">v1.0.0</button>
-      <button class="mcp-pill" id="mcpPill" title="MCP health"><span class="mcp-dot" id="mcpDot"></span>MCP</button>
-      <button class="summary-btn" id="summaryBtn">📊 Summary</button>
+      <button class="mcp-pill sync-status" id="syncPill" title="Sync status — click for details"><span class="mcp-dot" id="syncDot"></span><span id="syncLabel">Sync</span></button>
+      <button class="mcp-pill" id="syncNowBtn" title="Pull from and push to your other laptop now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>Sync now</button>
+      <button class="mcp-pill" id="settingsBtn" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>Settings</button>
+      <button class="mcp-pill" id="verPill" title="App version" hidden>Update available</button>
+      <button class="mcp-pill" id="mcpPill" title="What Claude has done here"><span class="mcp-dot" id="mcpDot"></span>Claude</button>
+      <button class="summary-btn" id="summaryBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M12.5 16V8M16.5 16v-6"/></svg>Summary</button>
     </div>
   </header>
 
@@ -3861,15 +3957,20 @@
     <button class="nav-btn" data-page="review" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-review"/></svg>Review</button>
   </nav>
 
+  <!-- The two arrows sit together, ahead of the date: after it, › moved every
+       time the date's length changed, and the day-type toggle slid into the
+       spot it had just been in. -->
   <div class="datebar">
-    <button class="navbtn" id="prev" title="Previous day">‹</button>
+    <div class="daynav">
+      <button class="navbtn" id="prev" title="Previous day" aria-label="Previous day">‹</button>
+      <button class="navbtn" id="next" title="Next day" aria-label="Next day">›</button>
+    </div>
     <div>
       <div class="date" id="dateLabel">—</div>
       <div class="sub" id="dateSub"></div>
     </div>
     <button class="daytype-toggle" id="dayTypeToggle" title="Switch working / day off"></button>
     <button class="today-pill" id="today">Today</button>
-    <button class="navbtn" id="next" title="Next day">›</button>
   </div>
 
   <div class="encourage" id="encourage"></div>
@@ -4025,7 +4126,7 @@
         <option value="480">days</option>
       </select>
     </div>
-    <button class="addbtn" id="add">+</button>
+    <button class="addbtn" id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add task</button>
   </div>
   <input id="newNote" class="noteinput" data-gone placeholder="Add a note for this task (optional)…" autocomplete="off" />
 
@@ -4053,9 +4154,9 @@
         <input id="ckNew" class="ck-new" placeholder="Something to tick off…" autocomplete="off" aria-label="Add a checklist item" />
         <button class="ck-rep" id="ckRep" type="button" aria-pressed="false"
                 title="Repeat this every day, or leave it as a one-off">
-          <span class="ck-rep-ic" aria-hidden="true">↻</span><span id="ckRepLabel">Once</span>
+          <span class="ck-rep-ic" aria-hidden="true">↻</span>Repeat: <span id="ckRepLabel">Once</span>
         </button>
-        <button class="addbtn" id="ckAdd" title="Add to checklist">+</button>
+        <button class="addbtn" id="ckAdd" title="Add to checklist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button>
       </div>
       <div class="ck-when" id="ckWhen">
         <span class="ck-when-q">Repeat on</span>
@@ -4081,7 +4182,7 @@
     <div class="bl-body hidden" id="blBody">
       <div class="bl-add">
         <input id="blNew" placeholder="Something for later…" autocomplete="off" aria-label="Add to backlog" />
-        <button class="addbtn" id="blAdd" title="Add to backlog">+</button>
+        <button class="addbtn" id="blAdd" title="Add to backlog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button>
       </div>
       <div class="bl-when hidden" id="blWhen"></div>
       <div class="bl-list" id="blList"></div>
@@ -4158,7 +4259,7 @@
 <div class="modal-overlay hidden" id="mcpPanel">
   <div class="modal mcp-modal">
     <div class="modal-head">
-      <h2>MCP</h2>
+      <h2>Claude</h2>
       <span class="mcp-state" id="mcpState"></span>
       <button class="modal-close" id="mcpClose" title="Close">✕</button>
     </div>
@@ -4199,7 +4300,7 @@
         <span><span class="sw" style="background:rgba(87,217,163,.5)"></span>Day off</span>
         <span><span class="sw" style="background:rgba(199,125,255,.6)"></span>Vacation</span>
         <span><span class="sw" style="background:rgba(167,139,250,.6)"></span>Holiday</span>
-        <span><span class="cal-dot t" style="display:inline-block"></span> tasks · <span class="cal-dot f" style="display:inline-block"></span> focus</span>
+        <span><span class="cal-dot t" style="display:inline-block"></span> tasks</span>
       </div>
       <div class="cal-actions" id="calActions" style="display:none">
         <span class="sel-label" id="calSelLabel"></span>
@@ -4368,7 +4469,7 @@
 
     <div class="addrow-page">
       <input id="newLearn" placeholder="Something you realised you don't properly understand…" autocomplete="off" />
-      <button class="addbtn" id="addLearnBtn">+</button>
+      <button class="addbtn" id="addLearnBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button>
     </div>
     <div class="page-bar"><div class="filters" id="learnFilters"></div></div>
     <div class="baglist" id="bagList" style="display:none"></div>
@@ -4411,7 +4512,7 @@
     </div>
     <div class="addrow-page big">
       <input id="newIdea" placeholder="Get it out of your head…" autocomplete="off" />
-      <button class="addbtn" id="addIdeaBtn">+</button>
+      <button class="addbtn" id="addIdeaBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button>
     </div>
     <div class="page-bar"><div class="filters" id="ideaFilters"></div></div>
     <div class="ilist" id="ideaList"></div>
@@ -4632,7 +4733,7 @@
   <!-- The Doc tab is the pad (public/pad.html). The workspace below it is the
        old Docs editor, kept in the page only so the code that still refers
        to its elements keeps working; it is never shown. -->
-  <iframe class="pad-frame" id="padFrame" title="Doc" src="about:blank" allow="fullscreen" allowfullscreen></iframe>
+  <iframe class="pad-frame" id="padFrame" title="Doc" src="about:blank" allow="fullscreen"></iframe>
   <div class="ws" id="ws">
     <!-- sidebar -->
     <aside class="ws-side" id="wsSide">
@@ -4707,7 +4808,7 @@
 </div>
 
 <!-- ============ CAPTURE ============ -->
-<button class="capture-fab" id="captureFab" title="Capture a thought (C)" aria-label="Capture a thought">＋</button>
+<button class="capture-fab" id="captureFab" title="Capture a thought (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Capture</button>
 <div class="capbar hidden" id="captureBar">
   <div class="capbar-box" role="dialog" aria-label="Quick capture">
     <label for="captureInput">Capture</label>
@@ -4731,7 +4832,7 @@
     </div>
     <div class="addrow-page big">
       <input id="newCapture" placeholder="Capture a thought…" autocomplete="off" />
-      <button class="addbtn" id="addCaptureBtn">+</button>
+      <button class="addbtn" id="addCaptureBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button>
     </div>
     <div id="inboxList"></div>
   </div>
@@ -4780,6 +4881,10 @@
 <canvas id="confetti"></canvas>
 
 <div class="saved" id="saved">Saved</div>
+<div class="undo-toast hidden" id="undoToast" role="status" aria-live="polite">
+  <span id="undoText"></span>
+  <button type="button" id="undoBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>Undo</button>
+</div>
 
 <div class="progress">
   <div class="progress-inner">
@@ -5325,6 +5430,8 @@ function renderSessionLog() {
 
 // Start a brand-new focus session, optionally tagged to the selected task
 function startFocus() {
+  // Focus is gone: nothing may start a session it has no way to show or end.
+  if (GONE.has('focus')) return;
   if (!Array.isArray(meta.sessions)) meta.sessions = [];
   // Never open a second session alongside an existing one. openSession() takes
   // the first un-ended entry, so a leftover open session (say the app was
@@ -5390,6 +5497,9 @@ function primaryFocusAction() {
 // music player. It receives timestamps and sends control actions back.
 // =====================================================================
 const DESKTOP = !!(window.tn && window.tn.isDesktop && !window.tn.isMini);
+// For the stylesheet: some chrome (the strip that holds the traffic lights)
+// only means anything inside the desktop app's own window.
+document.documentElement.classList.toggle('desktop', DESKTOP);
 
 function focusStatePayload() {
   const s = openSession();
@@ -5426,7 +5536,7 @@ if (DESKTOP) {
     // From the menu bar: a session with no task attached, whatever happens to
     // be selected in the focus picker. Reusing 'toggle' would silently adopt a
     // task the user picked and abandoned some time ago.
-    else if (action === 'start-general') { fmProject = null; fmSelectedTask = null; startFocus(); }
+    else if (action === 'start-general') { if (!GONE.has('focus')) { fmProject = null; fmSelectedTask = null; startFocus(); } }
     else if (action === 'end') endFocus();
     else if (action === 'prev') spotifyControl('previous');
     else if (action === 'next') spotifyControl('next');
@@ -5796,6 +5906,7 @@ let draggedId = null;
 function render(animate) {
   updateProgress();
   updateEncourage();
+  if (tasks.length) renderNoData();         // the first task added: the "no tasks" banner goes
   const board = $('#board');
   board.innerHTML = '';
 
@@ -5821,7 +5932,7 @@ function render(animate) {
     col.innerHTML =
       `<div class="kcol-head">
         <span class="kcol-dot" style="background:${COL_COLOR[statusKey]}"></span>
-        <span class="kcol-title" style="color:${COL_COLOR[statusKey]}">${COL_TITLE[statusKey]}</span>
+        <span class="kcol-title" style="--col:${COL_COLOR[statusKey]}">${COL_TITLE[statusKey]}</span>
         <span class="kcol-count ${wip ? 'over' : ''}" title="${wip ? 'Over WIP limit of ' + WIP_LIMIT + ' — focus on finishing these first' : ''}">${colTasks.length}${wip ? ' ⚠' : ''}</span>
       </div>`;
 
@@ -5944,20 +6055,32 @@ function openTaskModal(id) {
   renderTaskModalStatus(t);
   renderTaskModalPeople(t);
   renderTaskModalInfo(t);
-  $('#taskModal').classList.remove('hidden');
-  setTimeout(() => $('#tmTitle').focus(), 40);
+  const overlay = $('#taskModal');
+  overlay.classList.remove('hidden');
+  // Always from the top. The overlay is one scroller reused for every task,
+  // so it kept wherever the last one was left — opening a task half-way down
+  // its own form, under the status and title you came to see.
+  overlay.scrollTop = 0;
+  overlay.querySelectorAll('.modal, .modal-body').forEach((el) => { el.scrollTop = 0; });
+  setTimeout(() => $('#tmTitle').focus({ preventScroll: true }), 40);
+}
+// What is typed in the window but not yet on the task, put onto it.
+function commitTaskModalFields(t) {
+  const title = $('#tmTitle').value.trim();
+  if (title) t.text = title;
+  t.note = $('#tmNote').value.trim();
+  t.estimateMin = estFrom($('#tmEstNum').value, parseInt($('#tmEstUnit').value, 10));
+  t.pickupDate = $('#tmPickup').value || t.pickupDate;
 }
 function closeTaskModal() {
   const t = editingTask();
-  if (t) {
-    const title = $('#tmTitle').value.trim();
-    if (title) t.text = title;
-    t.note = $('#tmNote').value.trim();
-    t.estimateMin = estFrom($('#tmEstNum').value, parseInt($('#tmEstUnit').value, 10));
-    t.pickupDate = $('#tmPickup').value || t.pickupDate;
-  }
+  if (t) commitTaskModalFields(t);
   $('#taskModal').classList.add('hidden');
   editingTaskId = null;
+  // A picker opened from the window ("Link existing", "Depends on…") belongs
+  // to it: left behind, it could still link a document to a task that is no
+  // longer open — or no longer exists.
+  closePickers();
   render(); save();
 }
 function renderTaskModalStatus(t) {
@@ -5999,18 +6122,23 @@ function renderTaskLinks(t) {
   const cEl = $('#tmContext');
   if (cEl) { cEl.innerHTML = ctx ? ctx.html : ''; if (ctx) ctx.wire(cEl); }
   touchRecent('task', t.id);
+  // A field only for what still exists: projects are gone, and Learning is
+  // offered only while its page is switched on. Hiding a field changes
+  // nothing stored — a task keeps its projectId / learningId either way.
+  const showProject = pageOn('projects'), showLearning = pageOn('learning');
   wrap.innerHTML =
-    `<div class="tm-link"><label class="tm-label">Project</label>
-       <select class="tm-sel" id="tmProject"><option value="">— none —</option>${projects.map((p) => `<option value="${p.id}" ${p.id === t.projectId ? 'selected' : ''}>${escapeHtml(p.title)}</option>`).join('')}</select></div>
-     <div class="tm-link"><label class="tm-label">Learning</label>
-       <select class="tm-sel" id="tmLearning"><option value="">— none —</option>${learnItems.map((l) => `<option value="${l.id}" ${l.id === t.learningId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}</select></div>`;
-  $('#tmProject').onchange = () => {
+    (showProject ? `<div class="tm-link"><label class="tm-label">Project</label>
+       <select class="tm-sel" id="tmProject"><option value="">— none —</option>${projects.map((p) => `<option value="${p.id}" ${p.id === t.projectId ? 'selected' : ''}>${escapeHtml(p.title)}</option>`).join('')}</select></div>` : '')
+    + (showLearning ? `<div class="tm-link"><label class="tm-label">Learning</label>
+       <select class="tm-sel" id="tmLearning"><option value="">— none —</option>${learnItems.map((l) => `<option value="${l.id}" ${l.id === t.learningId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}</select></div>` : '');
+  wrap.style.display = showProject || showLearning ? '' : 'none';
+  if (showProject) $('#tmProject').onchange = () => {
     t.projectId = $('#tmProject').value || null; save();
     const p = t.projectId && projectById(t.projectId);
     if (p) { p.updatedAt = Date.now(); saveProjects(); }
     render();
   };
-  $('#tmLearning').onchange = () => { t.learningId = $('#tmLearning').value || null; save(); render(); };
+  if (showLearning) $('#tmLearning').onchange = () => { t.learningId = $('#tmLearning').value || null; save(); render(); };
 }
 
 function moveCard(id, newStatus, beforeId, x, y) {
@@ -6159,7 +6287,8 @@ function renderCalendar() {
     if (ds === calSel) cell.classList.add('sel');
     const dots = [];
     if (info.total) dots.push('<span class="cal-dot t"></span>');
-    if (info.focusSeconds >= 60) dots.push('<span class="cal-dot f"></span>');
+    // No focus dot: focus is gone from the app, and a dot for old sessions
+    // would be a legend entry for a feature that no longer exists.
     if (calWeek[ds] && calWeek[ds].count) dots.push('<span class="cal-dot m" title="' + calWeek[ds].count + ' events"></span>');
     const tag = type === 'off' ? (label || 'Off') : '';
     cell.innerHTML = `<span class="cal-num">${day}</span><div class="cal-dots">${dots.join('')}</div><span class="cal-tag">${tag}</span>`;
@@ -6219,18 +6348,80 @@ $('#tmDelete').onclick = () => {
   const t = editingTask(); if (!t) return;
   const card = document.querySelector('.card[data-id="' + t.id + '"]');
   const removeIt = () => {
+    // Everything needed to put it back exactly: the task as it stands (with
+    // whatever was typed in the window), its place in the day's list, and the
+    // two day-level flags deleting can set.
+    commitTaskModalFields(t);
+    const day = iso(current);
+    const index = tasks.findIndex((x) => x.id === t.id);
+    const snapshot = JSON.parse(JSON.stringify(t));
+    const hadDropped = !!(t.srcId && Array.isArray(meta.carryDropped) && meta.carryDropped.includes(t.srcId));
+    const hadNoCarry = !!meta.noCarry;
     forgetCarried(t);
     tasks = tasks.filter((x) => x.id !== t.id);
     // Clearing the last task is a deliberate "this day is empty" — remember it
     // so the next load does not helpfully carry everything back in.
     if (!tasks.length) { meta.noCarry = true; saveMeta(); }
     closeTaskModal(); render(); save();
+    offerUndo('Deleted “' + snapshot.text.slice(0, 40) + '”', () =>
+      restoreTask(day, index, snapshot, { hadDropped, hadNoCarry }));
   };
   if (card) leaveThen(card, removeIt); else removeIt();
 };
+// Undo for a delete: the task goes back on its own day, at its own place in
+// the list, with every field it had — and the day forgets the delete, so
+// carrying forward treats it as live work again. If you have moved to
+// another day since, it is written to the day it came from instead.
+async function restoreTask(day, index, snapshot, was) {
+  const unmeta = (m) => {
+    if (!was.hadDropped && snapshot.srcId && Array.isArray(m.carryDropped)) {
+      m.carryDropped = m.carryDropped.filter((x) => x !== snapshot.srcId);
+    }
+    if (!was.hadNoCarry) delete m.noCarry;
+  };
+  if (day === iso(current)) {
+    if (tasks.some((x) => x.id === snapshot.id)) return;
+    tasks.splice(Math.min(Math.max(index, 0), tasks.length), 0, snapshot);
+    unmeta(meta); saveMeta();
+    render(); save();
+    refreshDays();
+    return;                                  // the card coming back says it
+  } else {
+    try {
+      const arr = ((await (await fetch('/api/tasks?date=' + day)).json()).tasks || []);
+      if (!arr.some((x) => x.id === snapshot.id)) {
+        arr.splice(Math.min(Math.max(index, 0), arr.length), 0, snapshot);
+        await fetch('/api/tasks?date=' + day, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(arr) });
+      }
+      const m = (await (await fetch('/api/meta?date=' + day)).json()).meta || {};
+      unmeta(m);
+      await fetch('/api/meta?date=' + day, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    } catch { return flash('Could not put it back.'); }
+  }
+  refreshDays();
+  flash('↶ Put back');
+}
+
+// A toast with an Undo button, for the few things that cannot be taken back
+// any other way. One at a time: a second delete replaces the first offer,
+// and the first delete simply stands.
+let undoTimer = null;
+function offerUndo(text, undo) {
+  const el = $('#undoToast');
+  clearTimeout(undoTimer);
+  $('#undoText').textContent = text;
+  el.classList.remove('hidden');
+  $('#undoBtn').onclick = () => { hideUndo(); undo(); };
+  undoTimer = setTimeout(hideUndo, 8000);
+}
+function hideUndo() {
+  clearTimeout(undoTimer);
+  $('#undoToast').classList.add('hidden');
+  $('#undoBtn').onclick = null;
+}
 // Off the board and into the backlog. Nothing is lost: the text, note,
-// estimate and project go with it, and the backlog item remembers the task it
-// came from.
+// estimate, project, priority and who you are working with go with it, and
+// the backlog item remembers the task it came from.
 function dropParkedTask(t) {
   forgetCarried(t);
   tasks = tasks.filter((x) => x.id !== t.id);
@@ -6240,7 +6431,8 @@ function dropParkedTask(t) {
 $('#tmPark').onclick = () => {
   const t = editingTask(); if (!t) return;
   const carry = { note: t.note || '', estimateMin: t.estimateMin || null,
-    projectId: t.projectId || null, fromTaskId: t.id };
+    projectId: t.projectId || null, fromTaskId: t.id,
+    priority: t.priority || 'normal', people: (t.people || []).slice() };
   if (t.pickupDate) {
     backlog.unshift(normBacklog(Object.assign({ text: t.text, pickupDate: t.pickupDate }, carry)));
     saveBacklog();
@@ -6467,7 +6659,7 @@ function applyTheme(id) {
   const t = TNThemes.byId[id] || TNThemes.resolve(localStorage, systemDark());
   TNThemes.apply(document, t);
   const sel = document.getElementById('themePick');
-  if (sel) sel.value = t.id;
+  if (sel) { sel.value = t.id; fitThemePick(sel); }
   // The window frame, in the desktop app: title bar, menus and scroll bars.
   if (window.tn && window.tn.setTheme) window.tn.setTheme(t.mode, t.ui.bg);
   // The pad inside the Doc tab repaints Monaco itself; tell it at once.
@@ -6477,6 +6669,22 @@ function applyTheme(id) {
 function chooseTheme(id) {
   try { localStorage.setItem(TNThemes.KEY, id); } catch {}
   applyTheme(id);
+}
+// The closed menu is exactly as wide as the theme it shows. A <select> is
+// otherwise as wide as its longest option, or — capped, as it was — cut off
+// mid-name ("High Contrast Da"); the open list is drawn by macOS and always
+// shows every name in full.
+let themeMeasure = null;
+function fitThemePick(sel) {
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt) return;
+  const cs = getComputedStyle(sel);
+  themeMeasure = themeMeasure || document.createElement('canvas').getContext('2d');
+  themeMeasure.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+    + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+  // +22: macOS draws the arrow in a box of its own, wider than the padding.
+  sel.style.width = Math.ceil(themeMeasure.measureText(opt.text).width + pad + 22) + 'px';
 }
 (function buildThemeMenu() {
   const sel = document.getElementById('themePick');
@@ -6500,6 +6708,30 @@ applyTheme(document.documentElement.dataset.theme);
   const nav = document.querySelector('.wrap > .mainnav');
   if (nav) nav.after(...document.querySelectorAll('body > .page'));
 })();
+// One row for the header when everything fits, two tidy rows when it does
+// not (see the CSS on header.two-rows). Measured from the controls' own
+// widths, which do not change with the layout, so switching cannot flip-flop.
+function fitHeader() {
+  const h = document.querySelector('.wrap > header');
+  if (!h) return;
+  const widths = [...h.querySelectorAll(':scope > h1, :scope > .head-right > *')]
+    .map((el) => el.offsetWidth).filter((w) => w > 0);
+  const gap = parseFloat(getComputedStyle(h).columnGap) || 8;
+  const need = widths.reduce((a, w) => a + w, 0) + gap * (widths.length - 1);
+  h.classList.toggle('two-rows', need > h.clientWidth);
+}
+// Re-measured whenever the window or any control changes size — a new sync
+// state, a theme with a longer name, the update button appearing.
+addEventListener('resize', fitHeader);
+if (window.ResizeObserver) {
+  const hdr = document.querySelector('.wrap > header');
+  if (hdr) {
+    const ro = new ResizeObserver(() => fitHeader());
+    ro.observe(hdr);
+    hdr.querySelectorAll(':scope > h1, :scope > .head-right > *').forEach((el) => ro.observe(el));
+  }
+}
+fitHeader();
 // Where a page starts, so Docs and the graph can fill the rest of the window.
 // Re-measured on resize because the header wraps on a narrow window.
 function measurePageTop() {
@@ -6516,6 +6748,18 @@ let todayScrollY = 0;      // where the board was, to come back to it
 const GONE = new Set(['tasks', 'projects', 'graph', 'due', 'reminders', 'focus', 'nutrition', 'review']);
 const PAGES = ['tasks', 'projects', 'learning', 'docs', 'ideas', 'inbox', 'review', 'calendar', 'reminders', 'focus', 'due', 'graph', 'nutrition']
   .filter((p) => !GONE.has(p));
+// Can this page be reached right now? Not if it is gone, and not if it is
+// switched off in Settings — a hidden tab whose shortcut still opened it was
+// a page you had said you did not want, back again. Before the settings have
+// loaded every page counts as on, which is the default.
+function pageOn(name) {
+  if (GONE.has(name)) return false;
+  return !(settings && settings.pages && settings.pages[name] === false);
+}
+// The Backlog strip on Today, the only place a parked task can be seen.
+function backlogOn() {
+  return !(settings && settings.sections && settings.sections.backlog === false);
+}
 const PAGE_TITLE = {
   tasks: 'Tasks', projects: 'Projects', learning: 'Learning', docs: 'Doc', ideas: 'Ideas',
   inbox: 'Inbox', review: 'Review', calendar: 'Calendar', reminders: 'Reminders',
@@ -6596,6 +6840,9 @@ function renderPageTabs() {
 async function openPage(name) {
   if (GONE.has(name)) return;
   await loadStores();
+  // Settings are known now: a page switched off there stays shut, whatever
+  // asked for it — a key, ⌘K, or a link somewhere else in the app.
+  if (!pageOn(name)) return;
   await refreshDays();
   // Leaving the board: remember where it was scrolled to, then start the page
   // at the top — it is the same scroll now, not a layer with its own.
@@ -6627,6 +6874,10 @@ async function openPage(name) {
 // Back to the board. The tabs stay open — that is the point of a tab — so
 // coming back to a page puts you where you left it.
 function closePage() {
+  // Leaving the Doc by its own ‹ Task Notes left the keyboard inside the
+  // hidden frame, so C, ⌘K and Esc went to a page you could no longer see.
+  const pad = document.getElementById('padFrame');
+  if (pad && document.activeElement === pad) pad.blur();
   PAGES.forEach((p) => $('#page-' + p).classList.add('hidden'));
   closeProjectDetail(); closeLearnDetail();
   activePage = null;
@@ -7439,6 +7690,9 @@ function wsEl() { return $('#ws'); }
 // there — or, the first time, the most recently changed one.
 async function renderDocsPage() {
   await loadDocs(true);
+  // ⌘K's New doc, asked for from another page: openPage does not wait for
+  // this, so it is said here, or the most recent doc won the race.
+  if (padWantNew) { padWantNew = false; docActive = null; padShow(null); return; }
   if (!docActive) {
     const recent = activeDocs().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
     docActive = recent ? recent.id : null;
@@ -7459,7 +7713,27 @@ function padShow(id) {
   }
   if (f.contentWindow.location.hash !== hash) f.contentWindow.location.hash = hash;
 }
-function padNew() { docActive = null; if (activePage !== 'docs') openPage('docs').then(() => padShow(null)); else padShow(null); }
+let padWantNew = false;
+function padNew() {
+  docActive = null;
+  if (activePage === 'docs') { padShow(null); return; }
+  padWantNew = true;
+  // Refused (the Doc page switched off): nothing is waiting for it any more.
+  openPage('docs').then(() => { if (activePage !== 'docs') padWantNew = false; });
+}
+// Undo / Redo from the app menu: into the open note if that is where you
+// are (it has its own history, highlights and comments included), else the
+// field you are in.
+if (window.tn && window.tn.onEdit) {
+  window.tn.onEdit((action) => {
+    const pad = document.getElementById('padFrame');
+    if (activePage === 'docs' && pad && pad.contentWindow && document.activeElement === pad) {
+      pad.contentWindow.postMessage({ type: 'tn:edit', action }, location.origin);
+    } else {
+      document.execCommand(action === 'redo' ? 'redo' : 'undo');
+    }
+  });
+}
 // What the pad reports back: which doc it is on, and that the list changed.
 addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;
@@ -8257,7 +8531,9 @@ function leaveForDocument() {
 
 async function newDocumentFor(kind, id, seedTitle) {
   const key = { project: 'projectId', learning: 'learningId', task: 'taskId', idea: 'ideaId' }[kind] || null;
-  const fields = { title: seedTitle || 'Untitled', content: '# ' + (seedTitle || 'Untitled') + '\n\n' };
+  // The title is the doc's name and shows in its breadcrumb; repeating it as a
+  // '# heading' at the top of the text only said it twice.
+  const fields = { title: seedTitle || 'Untitled', content: '' };
   if (key) fields[key] = id;
   // A doc made from a task or learning item inherits the project too, so it
   // shows up in the project's context without extra clicks.
@@ -8443,22 +8719,32 @@ addEventListener('beforeunload', (e) => {
 let cmdkItems = [], cmdkSel = 0;
 function docCommands() {
   const has = !!docActive;
+  const docs = pageOn('docs');
   return [
-    { ic: '📄', t: 'New doc', run: () => padNew() },
-    { ic: '🗂', t: 'Open Doc', run: () => openPage('docs') },
-    has && { ic: '↗', t: 'Open doc in browser', run: () => openPad(docActive) },
-    { ic: '✎', t: 'New doc in browser', run: () => openPad(null) },
-    has && { ic: '🗄', t: 'Archive doc', run: async () => {
+    // The everyday things first: what the header and the board offer, so
+    // ⌘K is a way to do them without reaching for the mouse.
+    { ic: '＋', t: 'Add task', run: () => { closePage(); const box = $('#newTask'); box.focus(); box.select(); } },
+    { ic: '💭', t: 'Capture', run: () => openCaptureBar(activePage || 'today') },
+    docs && { ic: '📄', t: 'New doc', run: () => padNew() },
+    docs && { ic: '🗂', t: 'Open Doc', run: () => openPage('docs') },
+    docs && has && { ic: '↗', t: 'Open doc in browser', run: () => openPad(docActive) },
+    docs && { ic: '✎', t: 'New doc in browser', run: () => openPad(null) },
+    docs && has && { ic: '🗄', t: 'Archive doc', run: async () => {
       await archiveDoc(docActive); flash('🗄 Archived');
       docActive = null;
       if (activePage === 'docs') { padReady = false; renderDocsPage(); }   // reload the pad's list
     } },
-    { ic: '🎒', t: 'Open Learning', run: () => openPage('learning') },
+    { ic: '📊', t: 'Summary', run: () => openSummary() },
+    { ic: '⚙', t: 'Settings', run: () => openSettings() },
+    { ic: '↻', t: 'Sync now', run: () => runSync() },
+    // Pages switched off in Settings are not offered: opening them is refused.
+    pageOn('learning') && { ic: '🎒', t: 'Open Learning', run: () => openPage('learning') },
+    pageOn('ideas') && { ic: '💡', t: 'Open Ideas', run: () => openPage('ideas') },
+    pageOn('inbox') && { ic: '📥', t: 'Open Inbox', run: () => openPage('inbox') },
+    pageOn('calendar') && { ic: '📅', t: 'Open Calendar', run: () => openPage('calendar') },
+    { ic: '🗓', t: 'Day planner — day types, jump to a day', run: () => openCalendar() },
     // Like VS Code's theme picker: type "theme" and pick.
     ...TNThemes.THEMES.map((th) => ({ ic: '🎨', t: 'Theme: ' + th.name, run: () => chooseTheme(th.id) })),
-    { ic: '💡', t: 'Open Ideas', run: () => openPage('ideas') },
-    { ic: '📅', t: 'Open Calendar', run: () => openPage('calendar') },
-    { ic: '🗓', t: 'Day planner — day types, jump to a day', run: () => openCalendar() },
   ].filter(Boolean);
 }
 async function openCmdk() {
@@ -8472,7 +8758,7 @@ function closeCmdk() { $('#cmdk').classList.add('hidden'); }
 function renderCmdk(q) {
   const query = q.trim().toLowerCase();
   const cmds = docCommands().filter((c) => !query || c.t.toLowerCase().includes(query));
-  const docs = query
+  const docs = !pageOn('docs') ? [] : query
     ? activeDocs().filter((d) => (d.title || '').toLowerCase().includes(query)).slice(0, 8)
     : activeDocs().slice(0, 5);
   cmdkItems = [];
@@ -8567,13 +8853,22 @@ function addCapture(text, context) {
   return c;
 }
 
+// When it was captured, as a date and a time ("18 Dec, 3:41 am"). This is
+// written into the task's note, so it has to stay true: "just now" frozen
+// into a note is wrong a minute later.
+function capturedAt(ts) {
+  const d = new Date(ts || Date.now());
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  return d.getDate() + ' ' + mon + ', ' + hmAmPm(d.getTime()).toLowerCase();
+}
+
 // Converting preserves the original wording as context, so nothing is lost.
 async function processCapture(id, kind, preMadeId) {
   const c = captures.find((x) => x.id === id);
   if (!c) return null;
   let madeId = preMadeId || null, label = kind === 'backlog' ? 'backlog item' : '';
   if (kind === 'task') {
-    const t = await createTaskOn(iso(new Date()), c.text, { note: c.note || ('Captured ' + relTime(c.createdAt)) });
+    const t = await createTaskOn(iso(new Date()), c.text, { note: c.note || ('Captured ' + capturedAt(c.createdAt)) });
     madeId = t.id; label = 'task';
   } else if (kind === 'learning') {
     const l = addLearnItem(c.text, { why: c.note || 'Captured from ' + (c.context || 'a stray thought'), status: 'bag' });
@@ -8583,7 +8878,7 @@ async function processCapture(id, kind, preMadeId) {
     if (i) { i.desc = c.note || ''; i.updatedAt = Date.now(); saveIdeas(); madeId = i.id; }
     label = 'idea';
   } else if (kind === 'doc') {
-    const d = await createDoc({ title: c.text, content: '# ' + c.text + '\n\n' + (c.note ? c.note + '\n' : '') });
+    const d = await createDoc({ title: c.text, content: c.note ? c.note + '\n' : '' });
     madeId = d ? d.id : null; label = 'document';
   }
   // 'backlog' arrives already made — the date prompt created it.
@@ -8858,6 +9153,11 @@ function continueItems(limit) {
   const out = [];
   recentTrail.forEach((r) => {
     if (out.length >= (limit || 5)) return;
+    // Nothing that leads to a page you cannot open: projects are gone, and
+    // a page switched off in Settings refuses to open.
+    if (r.kind === 'project' && !pageOn('projects')) return;
+    if (r.kind === 'learning' && !pageOn('learning')) return;
+    if (r.kind === 'doc' && !pageOn('docs')) return;
     if (r.kind === 'doc') {
       const d = docById(r.id);
       if (d && d.status !== 'archived') out.push({ kind: 'doc', id: d.id, icon: '📄', title: d.title, sub: 'Edited ' + relTime(d.updatedAt) });
@@ -8884,7 +9184,7 @@ function continueItems(limit) {
       if (out.length >= (limit || 5) || out.some((o) => o.kind === 'task' && o.id === t.id)) return;
       out.push({ kind: 'task', id: t.id, icon: '✓', title: t.text, sub: 'In progress', date: t._date });
     });
-    activeDocs().slice(0, 3).forEach((d) => {
+    (pageOn('docs') ? activeDocs().slice(0, 3) : []).forEach((d) => {
       if (out.length >= (limit || 5) || out.some((o) => o.kind === 'doc' && o.id === d.id)) return;
       out.push({ kind: 'doc', id: d.id, icon: '📄', title: d.title, sub: 'Edited ' + relTime(d.updatedAt) });
     });
@@ -8931,6 +9231,12 @@ function watchOverlays() {
   syncScrollLock();
 }
 
+function closePickers() {
+  const open = document.querySelectorAll('.pickpop');
+  if (!open.length) return;
+  open.forEach((n) => n.remove());
+  syncScrollLock();
+}
 function openPicker(anchorEl, title, options, onPick) {
   document.querySelectorAll('.pickpop').forEach((n) => n.remove());
   const pop = document.createElement('div');
@@ -9019,6 +9325,8 @@ function renderDocSection(container, kind, id, label) {
     openPicker(e.currentTarget, 'Link an existing document',
       free.map((d) => ({ icon: '📄', label: d.title, id: d.id })),
       async (o) => {
+        // Only while the task it was opened for is still the one on screen.
+        if (kind === 'task' && editingTaskId !== id) return;
         await saveDoc(o.id, { [key]: id });
         const d = docById(o.id);
         logActivity('doc-linked', 'Linked “' + d.title + '”', {
@@ -9036,12 +9344,14 @@ function contextStrip(kind, id) {
   const bits = [];
   if (kind === 'task') {
     const t = taskById(id); if (!t) return '';
-    if (t.projectId) { const p = projectById(t.projectId); if (p) bits.push({ ic: '🚀', t: p.title, go: async () => { await openPage('projects'); openProjectDetail(p.id); } }); }
-    if (t.learningId) { const l = learnById(t.learningId); if (l) bits.push({ ic: '🧠', t: l.name, go: async () => { await openPage('learning'); openLearnDetail(l.id); } }); }
+    // Only links that go somewhere: projects are gone, and Learning may be
+    // switched off — a chip that opens nothing is worse than no chip.
+    if (t.projectId && pageOn('projects')) { const p = projectById(t.projectId); if (p) bits.push({ ic: '🚀', t: p.title, go: async () => { await openPage('projects'); openProjectDetail(p.id); } }); }
+    if (t.learningId && pageOn('learning')) { const l = learnById(t.learningId); if (l) bits.push({ ic: '🧠', t: l.name, go: async () => { await openPage('learning'); openLearnDetail(l.id); } }); }
     blockersFor(t).forEach((b) => bits.push({ ic: '⚠', t: 'Waiting on: ' + b.text, warn: true, go: () => jumpToTask(b._date, b.id) }));
   } else if (kind === 'learning') {
     const l = learnById(id); if (!l) return '';
-    if (l.projectId) { const p = projectById(l.projectId); if (p) bits.push({ ic: '🚀', t: p.title, go: async () => { await openPage('projects'); openProjectDetail(p.id); } }); }
+    if (l.projectId && pageOn('projects')) { const p = projectById(l.projectId); if (p) bits.push({ ic: '🚀', t: p.title, go: async () => { await openPage('projects'); openProjectDetail(p.id); } }); }
     allTasks().filter((t) => t.learningId === id && t.status !== 'done').slice(0, 3)
       .forEach((t) => bits.push({ ic: '✓', t: t.text, go: () => jumpToTask(t._date, t.id) }));
   }
@@ -9098,8 +9408,26 @@ async function importMarkdownFiles(files) {
 // =====================================================================
 // CAPTURE — fast in, decide later.
 // =====================================================================
+// Where a capture can go is whatever you can see: Task and Document always,
+// Learning, Idea and the Inbox only while their pages are switched on — a
+// capture filed into a hidden page is a capture you will never find. Enter
+// saves to the Inbox if there is one, otherwise it makes a task, and the
+// default button says which.
+function captureDefault() { return pageOn('inbox') ? '' : 'task'; }
+function paintCaptureTargets() {
+  const bar = $('#captureBar');
+  const def = captureDefault();
+  const show = { task: def !== 'task', doc: true, learning: pageOn('learning'), idea: pageOn('ideas') };
+  bar.querySelectorAll('.capbar-acts [data-cap]:not(.prim)').forEach((b) => {
+    b.hidden = !show[b.dataset.cap];
+  });
+  const prim = bar.querySelector('.capbar-acts .prim');
+  prim.dataset.cap = def;
+  prim.textContent = def === 'task' ? 'Add as task ⏎' : 'Save to Inbox ⏎';
+}
 function openCaptureBar(seedContext) {
   const bar = $('#captureBar');
+  paintCaptureTargets();
   bar.classList.remove('hidden');
   $('#captureInput').value = '';
   $('#captureInput').dataset.context = seedContext || '';
@@ -9139,10 +9467,12 @@ function renderInboxPage() {
       (c.status === 'open'
         ? '<div class="inbox-acts">' +
             '<button data-to="task">✓ Task</button>' +
-            '<button data-to="learning">🧠 Learning</button>' +
-            '<button data-to="idea">💡 Idea</button>' +
+            // Only places you can see: a page or strip switched off in
+            // Settings is not offered as somewhere to file this.
+            (pageOn('learning') ? '<button data-to="learning">🧠 Learning</button>' : '') +
+            (pageOn('ideas') ? '<button data-to="idea">💡 Idea</button>' : '') +
             '<button data-to="doc">📄 Document</button>' +
-            '<button data-to="backlog">📥 Backlog</button>' +
+            (backlogOn() ? '<button data-to="backlog">📥 Backlog</button>' : '') +
             '<button class="inbox-del" data-del="1" title="Delete">✕</button>' +
           '</div>'
           + '<div class="bl-when hidden" data-when="1"></div>'
@@ -9285,7 +9615,7 @@ function renderChecklist() {
     + '<div class="ck-txt" data-cktxt="' + c.id + '" title="Click to edit">'
     + '<span class="ck-label">' + escapeHtml(c.text) + '</span></div>'
     + (c.repeat ? '<span class="ck-badge">↻ ' + escapeHtml(ckRepeatLabel(c)) + '</span>' : '')
-    + '<button class="ck-del" data-ckdel="' + c.id + '" title="Remove" aria-label="Remove">×</button>'
+    + '<button class="ck-del" data-ckdel="' + c.id + '" title="Remove" aria-label="Remove">✕</button>'
     + '</div>';
   let html = '';
   if (both) html += '<div class="ck-sec">Routine</div>';
@@ -9350,9 +9680,16 @@ function ckAddItem() {
   const box = $('#ckNew');
   const text = box.value.trim();
   if (!text) return;
+  // It starts on the day you are looking at. Stamped with today instead, an
+  // item added while viewing an earlier day did not appear on that day at all
+  // (nothing shows before it existed) — it looked as if Add did nothing.
+  const now = new Date();
+  const at = new Date(current);
+  at.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
   checklist.push(normChecklist({
     text,
     repeat: ckDraft.repeat ? { mode: ckDraft.mode, days: ckDraft.days.slice() } : null,
+    createdAt: iso(current) === iso(now) ? now.getTime() : at.getTime(),
   }));
   box.value = '';
   saveChecklist();
@@ -9460,7 +9797,10 @@ function renderResurfaceCard() {
 function renderNoData() {
   const el = $('#noData');
   if (!el) return;
-  const anyHistory = (allDays || []).some((d) => (d.tasks || []).length);
+  // The live board counts too: allDays is only refreshed now and then, so a
+  // task you have just added is not in it yet, and the banner stayed up
+  // telling you there were no tasks right above the one you had added.
+  const anyHistory = tasks.length > 0 || (allDays || []).some((d) => (d.tasks || []).length);
   const st = (syncData && syncData.sync) || null;
   // Connected, synced, and nothing waiting on the other side: then an empty
   // board really is empty (a fresh start), and "press Sync to pull" would
@@ -9768,8 +10108,14 @@ function applySettings() {
     document.querySelectorAll('.nav-btn[data-page="' + k + '"]').forEach((b) =>
       setHidden(b, !settings.pages[k]));
   });
+  // With the Backlog strip switched off there is nowhere to see a parked
+  // task, so the task window does not offer to park one.
+  setHidden($('#tmPark'), !backlogOn());
   // Standing on a page you have just hidden is a dead end.
   if (activePage && settings.pages[activePage] === false) closePage();
+  // The Inbox offers to send things to Learning or the Backlog only while
+  // those are on, so its rows are redrawn when either changes.
+  else if (activePage === 'inbox') renderInboxPage();
 }
 
 const SIMPLE = { sections: false, pages: ['docs'] };
@@ -9806,8 +10152,9 @@ function renderSettings() {
     '<div class="mcp-sec"><div class="mcp-h">Start from</div><div class="set-presets">'
       + '<button class="btn-ghost sm" id="setSimple">Just tasks and notes</button>'
       + '<button class="btn-ghost sm" id="setAll">Show everything</button>'
-      + '</div><div class="mcp-hint">The first turns off every panel above the board and every page '
-      + 'except Tasks and Docs. You can still change anything below afterwards.</div></div>'
+      // Only pages that still exist: Simple keeps Today (always there) and Doc.
+      + '</div><div class="mcp-hint">The first keeps just Today and Doc: every extra panel on Today and every '
+      + 'other page switches off. You can still change anything below afterwards.</div></div>'
     + '<div class="mcp-sec"><div class="mcp-h">On the Today page</div><div class="set-grid">'
       + SETTING_SECTIONS.map((x) => row('sec:' + x.k, settings.sections[x.k], x.label, x.sub)).join('')
       + '</div></div>'
@@ -9900,10 +10247,12 @@ function renderVerPill() {
   const pill = $('#verPill');
   if (!pill) return;
   const d = updData;
-  if (!d) { pill.textContent = 'v?'; pill.className = 'mcp-pill'; return; }
-  pill.textContent = d.newer ? 'Update' : 'v' + d.current;
-  pill.className = 'mcp-pill' + (d.newer ? ' new' : '');
-  pill.title = d.newer ? 'Version ' + d.latest + ' is available' : 'Task Notes ' + d.current;
+  // Only there when there is something to do about it.
+  pill.hidden = !(d && d.newer);
+  if (!d || !d.newer) return;
+  pill.textContent = 'Update available';
+  pill.className = 'mcp-pill new';
+  pill.title = 'Version ' + d.latest + ' is available (you have ' + d.current + ')';
 }
 
 // A download with no feedback is indistinguishable from a hung one. The shell
@@ -10051,17 +10400,19 @@ async function fetchSync() {
 
 function syncHealth(d) {
   const st = d && d.sync;
-  if (!st || !st.ready) return { cls: '', label: 'not set up', short: 'Sync' };
-  if (!st.remote) return { cls: 'warn', label: 'no remote configured', short: 'Sync' };
+  // `short` is what the header says, so it is always a state ("Not set up",
+  // "3 to send"), never a bare "Sync" that reads like a second button.
+  if (!st || !st.ready) return { cls: '', label: 'not set up', short: 'Not set up' };
+  if (!st.remote) return { cls: 'warn', label: 'no remote configured', short: 'No remote' };
   if (st.conflict) return { cls: 'warn', label: 'diverged — your other machine had changes too', short: 'Conflict' };
-  if (st.lastError) return { cls: 'warn', label: st.lastError, short: 'Sync' };
+  if (st.lastError) return { cls: 'warn', label: st.lastError, short: 'Sync failed' };
   if (st.pending || st.ahead) {
     const n = st.pending || st.ahead;
-    return { cls: 'warn', label: n + ' waiting to go up', short: String(n) + ' up' };
+    return { cls: 'warn', label: n + ' waiting to go up', short: n + ' to send' };
   }
   // lastSync only counts this run of the app, so its absence does not mean
   // out of date — nothing ahead and nothing behind does.
-  if (st.behind) return { cls: 'warn', label: st.behind + ' to pull', short: String(st.behind) + ' down' };
+  if (st.behind) return { cls: 'warn', label: st.behind + ' to pull', short: st.behind + ' to pull' };
   return {
     cls: 'live', short: 'Synced',
     label: st.lastSync ? 'synced ' + relTime(st.lastSync) : 'up to date',
@@ -10072,8 +10423,8 @@ function renderSyncPill() {
   const pill = $('#syncPill');
   if (!pill) return;
   const h = syncHealth(syncData);
-  pill.className = 'mcp-pill' + (h.cls ? ' ' + h.cls : '');
-  pill.title = 'Sync — ' + h.label;
+  pill.className = 'mcp-pill sync-status' + (h.cls ? ' ' + h.cls : '');
+  pill.title = 'Sync — ' + h.label + ' · click for details';
   $('#syncLabel').textContent = h.short;
 }
 
@@ -10199,6 +10550,7 @@ if ($('#syncPill')) {
 // =====================================================================
 let mcpData = null;
 let mcpTimer = null;
+let mcpDetailsOpen = false;     // the developer numbers, folded away by default
 
 const MCP_LIVE_MS = 15 * 60 * 1000;      // "live" means it did something recently
 
@@ -10224,7 +10576,7 @@ function renderMcpPill() {
   if (!pill) return;
   const h = mcpHealth(mcpData);
   pill.className = 'mcp-pill' + (h.cls ? ' ' + h.cls : '');
-  pill.title = 'MCP — ' + h.label;
+  pill.title = 'Claude — ' + h.label;
 }
 
 // The result line the MCP server logged already names what changed and
@@ -10235,10 +10587,10 @@ function mcpTarget(e) {
   if (m && m[1]) return { kind: 'day', day: m[1] };
   m = /#(\w+)$/.exec(r);
   if (m && /document/i.test(e.tool)) return { kind: 'doc', id: m[1] };
-  if (e.tool === 'capture') return { kind: 'page', page: 'inbox' };
-  if (e.tool === 'add_backlog') return { kind: 'today' };
-  if (e.tool === 'add_project') return { kind: 'page', page: 'projects' };
-  if (e.tool === 'add_reminder') return { kind: 'page', page: 'reminders' };
+  // A row only links somewhere you can still go: projects and reminders are
+  // gone, and a page switched off in Settings is closed too.
+  if (e.tool === 'capture') return pageOn('inbox') ? { kind: 'page', page: 'inbox' } : null;
+  if (e.tool === 'add_backlog') return backlogOn() ? { kind: 'today' } : null;
   return null;
 }
 async function mcpGoTo(t) {
@@ -10272,8 +10624,23 @@ function renderMcpPanel() {
   const stat = (b, l) => '<div class="mcp-stat"><div class="b">' + b + '</div><div class="l">' + l + '</div></div>';
   const rate = st.total ? Math.round((st.err / st.total) * 100) : 0;
 
+  // What Claude changed comes first — it is the reason to open this. The
+  // numbers underneath (calls, latency, tools, failures) are for debugging the
+  // connection, so they wait behind Details, closed unless you open it.
+  const ch = d.changes || [];
+  let html = '<div class="mcp-sec"><div class="mcp-h">What Claude changed</div><div class="mcp-rows">'
+    + (ch.length ? ch.map((e, i) => {
+        const t = mcpTarget(e);
+        return '<div class="mcp-row' + (t ? ' link' : '') + '"' + (t ? ' data-go="' + i + '"' : '') + '>'
+          + '<span class="t">' + escapeHtml(String(e.tool || '').replace(/_/g, ' ')) + '</span>'
+          + '<span class="x" title="' + escapeHtml(e.result || '') + '">' + escapeHtml(e.result || '') + '</span>'
+          + '<span class="w">' + relTime(e.ts) + '</span></div>';
+      }).join('')
+      : '<div class="mcp-none">Claude has not changed anything.</div>')
+    + '</div></div>';
+
   // ---- health
-  let html = '<div class="mcp-sec"><div class="mcp-h">Health</div><div class="mcp-grid">'
+  let more = '<div class="mcp-sec"><div class="mcp-h">Health</div><div class="mcp-grid">'
     + stat(st.today || 0, 'calls today')
     + stat(st.week || 0, 'this week')
     + stat(st.sessions || 0, 'session' + (st.sessions === 1 ? '' : 's') + ' ever')
@@ -10288,7 +10655,7 @@ function renderMcpPanel() {
   // ---- volume
   const daily = st.daily || [];
   const peak = Math.max(1, ...daily.map((x) => x.n));
-  html += '<div class="mcp-sec"><div class="mcp-h">Last 14 days</div><div class="mcp-bars">'
+  more += '<div class="mcp-sec"><div class="mcp-h">Last 14 days</div><div class="mcp-bars">'
     + daily.map((x) => '<span class="mcp-bar" title="' + x.date + ' · ' + x.n + '">'
       + '<span class="mcp-bar-t"><span class="mcp-bar-f" style="height:'
       + (x.n ? Math.max(8, Math.round((x.n / peak) * 100)) : 0) + '%"></span></span>'
@@ -10297,7 +10664,7 @@ function renderMcpPanel() {
 
   // ---- per tool
   const tools = st.byTool || [];
-  html += '<div class="mcp-sec"><div class="mcp-h">By tool · median ' + (st.p50 || 0)
+  more += '<div class="mcp-sec"><div class="mcp-h">By tool · median ' + (st.p50 || 0)
     + 'ms, p95 ' + (st.p95 || 0) + 'ms</div><div class="mcp-rows">'
     + (tools.length ? tools.map((t) => '<div class="mcp-row' + (t.err ? ' bad' : '') + '">'
         + '<span class="t">' + escapeHtml(t.tool) + '</span>'
@@ -10309,7 +10676,7 @@ function renderMcpPanel() {
 
   // ---- errors
   const errs = d.errors || [];
-  html += '<div class="mcp-sec"><div class="mcp-h">Recent failures</div><div class="mcp-rows">'
+  more += '<div class="mcp-sec"><div class="mcp-h">Recent failures</div><div class="mcp-rows">'
     + (errs.length ? errs.map((e) => '<div class="mcp-row bad">'
         + '<span class="t">' + escapeHtml(e.tool || '—') + '</span>'
         + '<span class="x" title="' + escapeHtml(e.err || '') + '">' + escapeHtml(e.err || 'failed') + '</span>'
@@ -10317,20 +10684,14 @@ function renderMcpPanel() {
       : '<div class="mcp-none">Nothing has failed.</div>')
     + '</div></div>';
 
-  // ---- the part that matters
-  const ch = d.changes || [];
-  html += '<div class="mcp-sec"><div class="mcp-h">What Claude changed</div><div class="mcp-rows">'
-    + (ch.length ? ch.map((e, i) => {
-        const t = mcpTarget(e);
-        return '<div class="mcp-row' + (t ? ' link' : '') + '"' + (t ? ' data-go="' + i + '"' : '') + '>'
-          + '<span class="t">' + escapeHtml(e.tool) + '</span>'
-          + '<span class="x" title="' + escapeHtml(e.result || '') + '">' + escapeHtml(e.result || '') + '</span>'
-          + '<span class="w">' + relTime(e.ts) + '</span></div>';
-      }).join('')
-      : '<div class="mcp-none">Claude has not changed anything.</div>')
-    + '</div></div>';
+  html += '<details class="mcp-details"' + (mcpDetailsOpen ? ' open' : '') + '><summary>Details</summary>'
+    + more + '</details>';
 
   el.innerHTML = html;
+  // The panel re-renders every few seconds; remember whether Details was
+  // opened so the refresh does not snap it shut under you.
+  const det = el.querySelector('.mcp-details');
+  if (det) det.ontoggle = () => { mcpDetailsOpen = det.open; };
   el.querySelectorAll('[data-go]').forEach((row) => {
     row.onclick = () => mcpGoTo(mcpTarget(ch[+row.dataset.go]));
   });
@@ -10379,6 +10740,9 @@ function normBacklog(b) {
     fromTaskId: b.fromTaskId || null,   // parked off a board, rather than typed in
     projectId: b.projectId || null,
     estimateMin: b.estimateMin || null,
+    // Kept from a parked task so pulling it back loses nothing.
+    priority: b.priority || 'normal',
+    people: Array.isArray(b.people) ? b.people : [],
     createdAt: b.createdAt || Date.now(),
     promotedTo: b.promotedTo || null,     // the task it became
     promotedOn: b.promotedOn || null,
@@ -10470,6 +10834,7 @@ async function blPromote(id) {
   if (!b) return;
   const t = await createTaskOn(iso(current), b.text, {
     note: b.note || '', estimateMin: b.estimateMin || null, projectId: b.projectId || null,
+    priority: b.priority || 'normal', people: (b.people || []).slice(),
   });
   b.promotedTo = t.id;
   b.promotedOn = iso(current);
@@ -13939,7 +14304,7 @@ function renderLearnDetail() {
        <div><label class="ld-label">Priority</label>
          <select class="ld-input" id="ldPriority">${LEARN_PRIORITY.map((p) => `<option value="${p}" ${p === l.priority ? 'selected' : ''}>${p[0].toUpperCase() + p.slice(1)}</option>`).join('')}</select></div>
        <div><label class="ld-label">Deadline</label><input type="date" class="ld-input" id="ldDeadline" value="${l.deadline}" /></div>
-       <div><label class="ld-label">Related project</label>
+       <div${pageOn('projects') ? '' : ' hidden'}><label class="ld-label">Related project</label>
          <select class="ld-input" id="ldProject"><option value="">— none —</option>${projects.map((p) => `<option value="${p.id}" ${p.id === l.projectId ? 'selected' : ''}>${escapeHtml(p.title)}</option>`).join('')}</select></div>
      </div>
      <label class="ld-label">Tags</label>
@@ -14055,6 +14420,8 @@ function renderIdeasPage() {
   }
   if (!shown.length) { list.innerHTML = `<div class="empty small"><div class="empty-t">Nothing here.</div><div class="empty-s">Try another filter.</div></div>`; return; }
   list.innerHTML = '';
+  // No "Make it a project" / "Open project →" while projects are gone: both
+  // would lead to a page that no longer opens.
   shown.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).forEach((i, idx) => {
     const el = document.createElement('div');
     el.className = 'icard' + (i._open ? ' open' : '');
@@ -14074,7 +14441,8 @@ function renderIdeasPage() {
          <input class="icard-tags" value="${escapeHtml(i.tags.join(', '))}" placeholder="comma, separated" />
          <div class="icard-foot">
            <span class="icard-when">Captured ${relTime(i.createdAt)}</span>
-           ${i.convertedProjectId ? `<button class="btn-ghost i-open-proj">Open project →</button>`
+           ${!pageOn('projects') ? ''
+             : i.convertedProjectId ? `<button class="btn-ghost i-open-proj">Open project →</button>`
              : `<button class="btn-primary i-convert">🚀 Make it a project</button>`}
            <button class="btn-danger i-del">Delete</button>
          </div>
@@ -14115,6 +14483,7 @@ function addIdea(title) {
 }
 // Convert preserves everything useful rather than making a blank project.
 function convertIdea(i) {
+  if (!pageOn('projects')) return;
   const p = createProject(i.title, {
     desc: i.desc,
     notes: [i.notes, i.desc && i.notes ? '' : null, i.tags.length ? 'Tags: ' + i.tags.join(', ') : null]
@@ -17310,58 +17679,56 @@ function closeSummary() { $('#summaryModal').classList.add('hidden'); }
 async function loadSummary() {
   const { from, to } = rangeFor(summaryPeriod);
   $('#summaryBody').innerHTML = '<div class="empty">Loading…</div>';
-  const s = await (await fetch(`/api/summary?from=${from}&to=${to}`)).json();
+  // The checklist lives in a store, not in the day files the summary reads.
+  const [s] = await Promise.all([(await fetch(`/api/summary?from=${from}&to=${to}`)).json(), loadStores()]);
   renderSummary(s);
 }
 
+// What the period looked like, in the terms the app still has: tasks you
+// finished, and the checklist if you keep one. Focus time, office / home and
+// the focus chart went with the features that recorded them — a chart of
+// zeros for a timer that no longer exists says nothing.
 function renderSummary(s) {
-  const hrs = (s.totalFocusSeconds / 3600);
-  const focusStr = hrs >= 1 ? hrs.toFixed(1) + 'h' : Math.round(s.totalFocusSeconds / 60) + 'm';
-  const daysWithData = s.perDay.filter((d) => d.total || d.focusSeconds || d.location).length;
-
-  const maxFocus = Math.max(1, ...s.perDay.map((d) => d.focusSeconds));
+  const perDay = s.perDay || [];
+  const daysWithTasks = perDay.filter((d) => d.total).length;
   const todayIso = iso(new Date());
-  const bars = s.perDay.map((d) => {
-    const h = Math.round((d.focusSeconds / maxFocus) * 100);
-    const dayObj = new Date(d.date + 'T00:00:00');
-    const dl = dayObj.toLocaleDateString(undefined, { weekday: 'short' })[0];
-    const val = d.focusSeconds >= 60 ? fmtDur(d.focusSeconds) : '';
+
+  // Checklist ticks inside the period, counted from the store.
+  const inRange = (day) => day >= s.from && day <= s.to;
+  let ticks = 0;
+  const tickDays = new Set();
+  (checklist || []).forEach((c) => Object.keys(c.done || {}).forEach((day) => {
+    if (inRange(day)) { ticks++; tickDays.add(day); }
+  }));
+  const hasChecklist = (checklist || []).length > 0;
+
+  const stats = [
+    `<div class="stat"><div class="big">${s.finished}</div><div class="lbl">Task${s.finished === 1 ? '' : 's'} finished</div><div class="sub">of ${s.total} on the board</div></div>`,
+    `<div class="stat"><div class="big">${daysWithTasks}</div><div class="lbl">Day${daysWithTasks === 1 ? '' : 's'} with tasks</div><div class="sub">of ${perDay.length} so far</div></div>`,
+  ];
+  if (hasChecklist) {
+    stats.push(`<div class="stat"><div class="big">${ticks}</div><div class="lbl">Checklist tick${ticks === 1 ? '' : 's'}</div><div class="sub">on ${tickDays.size} day${tickDays.size === 1 ? '' : 's'}</div></div>`);
+  }
+
+  // Finished per day — drawn only when something was finished; an empty
+  // chart is not information.
+  const maxDone = Math.max(0, ...perDay.map((d) => d.finished || 0));
+  const bars = perDay.map((d) => {
+    const n = d.finished || 0;
+    const h = maxDone ? Math.round((n / maxDone) * 100) : 0;
+    const dl = new Date(d.date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' })[0];
     return `<div class="col">
-      <div class="bwrap"><div class="b" data-office="${d.location === 'office' ? 1 : 0}" style="height:${h}%" title="${d.date}: ${fmtDur(d.focusSeconds)}"></div></div>
-      <div class="cval">${val}</div>
+      <div class="bwrap"><div class="b" style="height:${h}%" title="${d.date}: ${n} finished"></div></div>
+      <div class="cval">${n || ''}</div>
       <div class="cday ${d.date === todayIso ? 'today' : ''}">${dl}</div>
     </div>`;
   }).join('');
 
   $('#summaryBody').innerHTML = `
-    <div class="stat-grid">
-      <div class="stat"><div class="big">${focusStr}</div><div class="lbl">Focused</div><div class="sub">across ${daysWithData} day${daysWithData === 1 ? '' : 's'}</div></div>
-      <div class="stat"><div class="big">${s.finished}</div><div class="lbl">Tasks finished</div><div class="sub">of ${s.total} total</div></div>
-      <div class="stat"><div class="big">🏢 ${s.officeDays} · 🏠 ${s.homeDays}</div><div class="lbl">Office · Home</div><div class="sub">${s.workedMins ? fmtDur(s.workedMins * 60) + ' logged' : 'days marked'}</div></div>
-    </div>
-    <div class="chart-title">Focus by day</div>
-    <div class="chart">${bars}</div>
-    <div class="chart-legend">
-      <span><span class="dot" style="background:var(--accent)"></span>Home / unset</span>
-      <span><span class="dot" style="background:#f5a623"></span>Office day</span>
-    </div>
-    ${accuracyBlock(s)}`;
-}
-
-function accuracyBlock(s) {
-  if (!s.estimatedCount) return '';
-  const est = s.estimatedMin * 60;
-  const act = s.actualFocusedSec;
-  const ratio = est ? Math.round((act / est) * 100) : 0;
-  const verdict = act <= est ? `on/under estimate` : `${ratio}% of estimate`;
-  return `
-    <div class="chart-title" style="margin-top:22px">Estimate accuracy</div>
-    <div class="accuracy">
-      <span class="tm-chip" title="Projected">⏱ ${fmtDur(est)} projected</span>
-      <span class="tm-chip focus" title="Actually focused">🎯 ${fmtDur(act)} focused</span>
-      <span class="tm-chip ${act <= est ? 'tm-var under' : 'tm-var over'}">${verdict}</span>
-      <span class="acc-sub">across ${s.estimatedCount} finished task${s.estimatedCount === 1 ? '' : 's'} with estimates</span>
-    </div>`;
+    <div class="stat-grid" style="grid-template-columns:repeat(${stats.length}, 1fr)">${stats.join('')}</div>
+    ${maxDone
+      ? `<div class="chart-title">Finished by day</div><div class="chart">${bars}</div>`
+      : '<div class="mcp-none">Nothing finished yet in this period.</div>'}`;
 }
 
 $('#summaryBtn').onclick = openSummary;
@@ -17393,8 +17760,9 @@ addEventListener('keydown', (e) => {
   else if (e.key === '/') { e.preventDefault(); $('#searchInput').focus(); }
   else if (e.key === 's') { e.preventDefault(); overlayOpen || openSummary(); }
   else if (e.key === 'd') { e.preventDefault(); overlayOpen || openCalendar(); }
-  else if (e.key === 'l') { e.preventDefault(); overlayOpen || openPage('learning'); }
-  else if (e.key === 'i') { e.preventDefault(); overlayOpen || openPage('ideas'); }
+  // Only while the page is switched on; otherwise the key is just a letter.
+  else if (e.key === 'l' && pageOn('learning')) { e.preventDefault(); overlayOpen || openPage('learning'); }
+  else if (e.key === 'i' && pageOn('ideas')) { e.preventDefault(); overlayOpen || openPage('ideas'); }
   else if (e.key === 'ArrowLeft' && !overlayOpen) { current.setDate(current.getDate() - 1); load(); }
   else if (e.key === 'ArrowRight' && !overlayOpen) { current.setDate(current.getDate() + 1); load(); }
 });
@@ -17748,7 +18116,7 @@ function tick() {
 // =====================================================================
 $('#captureFab').onclick = () => openCaptureBar('today');
 $('#captureInput').onkeydown = (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); submitCapture(null); }
+  if (e.key === 'Enter') { e.preventDefault(); submitCapture(captureDefault() || null); }
   else if (e.key === 'Escape') { e.preventDefault(); closeCaptureBar(); }
 };
 document.querySelectorAll('#captureBar [data-cap]').forEach((b) => {

@@ -39,7 +39,7 @@
     font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
   .bar { flex-shrink: 0; height: 26px; background: var(--bar); color: var(--bar-text);
     font-size: 13px; display: flex; align-items: center; justify-content: center; }
-  .shell { flex: 1; min-height: 0; display: flex; }
+  .shell { flex: 1; min-height: 0; display: flex; position: relative; }
   :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -47,8 +47,15 @@
      Small and soft: the way back, a search, one big button for a new note,
      then pinned, recent and all your notes. Theme, shortcuts and the rest
      fold away at the bottom. */
-  .side { flex-shrink: 0; width: 17.5rem; display: flex; flex-direction: column; overflow: hidden; background: var(--side);
-    border-right: 1px solid var(--line); padding: .55rem .55rem 0; font-size: 15px; }
+  /* The notes list is a drawer: closed until you open it (Notes, or ⌘\),
+     sliding in over the page from the left, and away again once you pick a
+     note, press Esc, or click back on the page. */
+  .side { position: absolute; top: 0; bottom: 0; left: 0; z-index: 30; width: 18rem; display: flex; flex-direction: column;
+    overflow: hidden; background: var(--side); border-right: 1px solid var(--line); padding: .8rem .65rem 0; font-size: 15px;
+    box-shadow: 10px 0 36px rgb(0 0 0 / .2); transform: translateX(-102%); visibility: hidden;
+    transition: transform 220ms cubic-bezier(.2, .7, .3, 1), visibility 0s linear 220ms; }
+  body.side-open .side { transform: none; visibility: visible; transition: transform 220ms cubic-bezier(.2, .7, .3, 1); }
+  @media (prefers-reduced-motion: reduce) { .side, body.side-open .side { transition: none; } }
   .back { flex-shrink: 0; display: inline-flex; align-items: center; gap: .3rem; align-self: flex-start; margin: 0 0 .5rem;
     padding: .2rem .5rem .2rem .3rem; border: 0; border-radius: 8px; background: none; color: var(--side-muted);
     font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
@@ -84,11 +91,19 @@
   .docs a, .docs .frow { display: flex; align-items: center; gap: .35rem; width: 100%; padding: .22rem .5rem .22rem .3rem;
     border-radius: 9px; color: var(--side-text); text-decoration: none; font: inherit; font-size: 15px; white-space: nowrap; overflow: hidden; }
   .docs .dname, .docs .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* A search hit: the title, and under it the bit of the note that matched. */
+  .docs a.hit { align-items: flex-start; white-space: normal; }
+  .docs a.hit .dic { margin-top: .2rem; }
+  .docs .dtext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .docs .dtext .dname { white-space: nowrap; }
+  .docs .snip { font-size: 12.5px; line-height: 1.4; color: var(--side-muted); overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .docs .snip b { font-weight: 650; color: var(--side-text); }
   .docs .dfold { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--side-muted); }
   .docs a:hover, .docs .frow:hover { background: var(--btn); }
   .docs a[aria-current="page"] { background: color-mix(in srgb, var(--link) 15%, transparent); color: var(--side-text); font-weight: 650; }
   .docs a[aria-current="page"] .dic { stroke: var(--link); }
-  .docs .pin { font-size: 11px; opacity: .7; flex-shrink: 0; }
+  .docs .pin { width: 13px; height: 13px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   .docs .none { color: var(--side-muted); font-size: 14.5px; padding: .35rem .5rem; line-height: 1.45; }
   .dic { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.4; stroke-linejoin: round; }
 
@@ -151,9 +166,10 @@
   .about p { margin: 0 0 .7rem; font-size: 14.5px; color: var(--side-text); }
   .about a, .linkbtn { color: var(--link); }
   .linkbtn { font: inherit; font-size: 14.5px; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  .keys { display: grid; grid-template-columns: auto 1fr; gap: .25rem .8rem; margin: 0 0 1rem; font-size: 14.5px; }
-  .keys dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; color: var(--side-text);
-    background: var(--btn); border-radius: 4px; padding: 0 .35rem; justify-self: start; }
+  /* The keys in a narrow column of their own, the words beside them. */
+  .keys { display: grid; grid-template-columns: max-content 1fr; gap: .3rem .6rem; margin: 0 0 1rem; font-size: 13.5px; line-height: 1.35; }
+  .keys dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--side-text); white-space: nowrap;
+    background: var(--btn); border-radius: 4px; padding: .05rem .3rem; justify-self: start; align-self: start; }
   .keys dd { margin: 0; color: var(--side-muted); }
 
   /* ---- editor ---- */
@@ -168,23 +184,35 @@
   /* Prose — markdown and plain text — is set the way a writing app sets it:
      a reading font, in a column of a comfortable measure, with the doc's name
      large above it. Code keeps the full width and the line numbers. */
-  :root { --col: 40rem; --writing: "SF Pro Rounded", ui-rounded, "Avenir Next", Nunito, -apple-system, BlinkMacSystemFont, sans-serif; }
-  .head { flex-shrink: 0; width: min(100% - 3rem, var(--col)); margin: 0 auto; padding: 1.1rem 0 .35rem; }
+  /* The page is centred, with the same margin either side — a margin that
+     grows with the window, so a wide window gives the words more room
+     instead of pushing them against the sidebar. --col caps how wide the
+     text may get (Narrow … Full, from the Aa panel). */
+  :root { --col: 64rem; --gutter: clamp(2rem, 9cqw, 8rem);
+    --writing: "SF Pro Rounded", ui-rounded, "Avenir Next", Nunito, -apple-system, BlinkMacSystemFont, sans-serif; }
+  .head { flex-shrink: 0; width: min(100% - 2 * var(--gutter), var(--col)); margin: 0 auto; padding: 1.8rem 0 .55rem; }
   .title { display: block; width: 100%; font: 650 28px/1.25 var(--writing); letter-spacing: -.005em; color: var(--side-text);
     background: none; border: 0; padding: 0; margin: 0; outline: none; text-overflow: ellipsis; }
   .title::placeholder { color: var(--side-muted); opacity: .55; }
   body:not(.prose) .head { width: auto; margin: 0; padding: .8rem 1rem .35rem 1.55rem; }
   body:not(.prose) .title { font-size: 22px; }
   .spring { flex: 1; }
-  .tool { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 .45rem; border-radius: 6px;
-    border: 1px solid transparent; background: none; color: var(--crumb); cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; }
+  /* A toolbar button says what it does: an icon and a word, at a size you
+     can hit. */
+  .tool { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 34px; height: 34px;
+    padding: 0 .7rem; border-radius: 9px; border: 1px solid transparent; background: none; color: var(--crumb); cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
   .tool:hover { background: var(--btn); color: var(--side-text); }
   .tool[aria-pressed="true"] { background: var(--active); color: var(--link); }
-  .tool svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tool svg { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .size { font-size: 13.5px; color: var(--crumb); min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; }
   .editwrap { flex: 1; min-height: 0; display: flex; justify-content: center; }
   #editor { flex: 1; min-height: 0; min-width: 0; }
-  body.prose .editwrap { padding: 0 1.5rem; cursor: text; }
+  /* Once the text has scrolled, its top edge fades softly under the title
+     rather than being cut off in the middle of a line. */
+  .editwrap.scrolled #editor { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px);
+    mask-image: linear-gradient(to bottom, transparent, #000 14px); }
+  body.prose .editwrap { padding: 0 var(--gutter); cursor: text; }
   body.prose #editor { flex: 0 1 var(--col); }
   .statusbar { flex-shrink: 0; display: flex; gap: 1.1rem; align-items: center; height: 30px; padding: 0 .8rem 0 1rem;
     font-size: 13.5px; color: var(--crumb); border-top: 1px solid var(--line); background: var(--main); font-variant-numeric: tabular-nums; }
@@ -201,6 +229,119 @@
     border: 0; border-radius: 4px; background-color: transparent;
     background-position: calc(100% - 10px) 55%, calc(100% - 6px) 55%; background-size: 4px 4px; }
   .sbsel:hover { background-color: var(--btn); color: var(--side-text); }
+
+  /* ---- toolbar: highlight, comments, and one Aa panel for how the page reads ---- */
+  .tool .count { margin-left: 0; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tool .count[hidden] { display: none; }
+  #cmBtn { display: inline-flex; align-items: center; }
+  .tool.aa .aa-g { font: 650 15px/1 var(--writing); }
+  .tool .mini-logo { width: 20px; height: 20px; margin: 0 -.1rem 0 -.2rem; }
+  /* A text button where an icon alone would leave you guessing. */
+  .textbtn { height: 28px; padding: 0 .55rem; border: 0; border-radius: 7px; background: none; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--side-muted); white-space: nowrap; }
+  .textbtn:hover { background: var(--btn); color: var(--side-text); }
+  .fmt { display: inline-flex; align-items: center; gap: .2rem; }
+  .popwrap { position: relative; display: inline-flex; }
+  .pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 19rem; padding: .9rem .95rem 1rem;
+    background: var(--field); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 36px rgb(0 0 0 / .16); }
+  .pop[hidden] { display: none; }
+  .pop-row + .pop-row { margin-top: .9rem; }
+  .pop-l { display: block; margin-bottom: .4rem; font-size: 12px; font-weight: 600; color: var(--side-muted); }
+  .seg { display: flex; padding: 2px; border-radius: 9px; background: var(--btn); }
+  .seg button { flex: 1; min-width: 0; border: 0; background: none; padding: .34rem .2rem; border-radius: 7px; cursor: pointer;
+    font-size: 13px; color: var(--side-muted); }
+  .seg button:not([style]) { font-family: inherit; }
+  .seg button:hover { color: var(--side-text); }
+  .seg button[aria-pressed="true"] { background: var(--main); color: var(--side-text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+  .stepper { display: flex; align-items: center; gap: .35rem; }
+  .stepper .tool { min-width: 38px; background: var(--btn); }
+  .stepper .tool:hover { background: var(--btn-hover); }
+  .stepper .size { flex: 1; font-size: 14px; color: var(--side-text); }
+
+  /* ---- page + comments rail ---- */
+  .paper { flex: 1; min-height: 0; display: flex; }
+  /* The margins are a share of the page itself (cqw), not of the window: with
+     the comments open, the page is narrower, and so are its margins. */
+  .sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+  .editwrap { position: relative; }
+  /* Monaco's own scrollbar would sit at the edge of the text column, in the
+     middle of the page. This one sits at the page's edge, and shows while
+     you scroll or point at the page. */
+  .vbar { position: absolute; top: 2px; right: 3px; bottom: 6px; width: 9px; z-index: 5; opacity: 0;
+    transition: opacity 250ms ease; }
+  .vbar:not(.can) { display: none; }
+  .sheet:hover .vbar, .vbar.on, .vbar.drag { opacity: 1; }
+  .vbar i { position: absolute; left: 2px; right: 2px; min-height: 28px; border-radius: 5px; cursor: default;
+    background: color-mix(in srgb, var(--side-text) 26%, transparent); }
+  .vbar i:hover, .vbar.drag i { left: 1px; right: 1px; background: color-mix(in srgb, var(--side-text) 42%, transparent); }
+  body:not(.prose) .vbar { display: none; }
+  /* Comments pop up beside the words they are on: a margin to the right of
+     the page, each card level with its words and moving with them as you
+     scroll, none on top of another. Flat cards, one hairline each, their
+     actions only when you are on one. */
+  .rail { flex: 0 0 19rem; position: relative; min-height: 0; background: var(--main); }
+  .rail[hidden] { display: none; }
+  .rail-head { display: none; align-items: center; gap: .4rem; padding: 1rem .7rem .7rem 1.1rem;
+    font-size: 13px; font-weight: 600; color: var(--side-muted); }
+  .rail-head .grow { flex: 1; }
+  .rail-n { font-variant-numeric: tabular-nums; }
+  /* The live cards are placed by hand inside .cm-live, which ends where the
+     Done section begins: a card that cannot fit is cut off at that edge,
+     never hidden under Done. */
+  .rail-list { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .cm-live { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .cm-card { position: absolute; left: .2rem; right: 1.3rem; margin: 0; padding: .75rem .85rem .6rem; border-radius: 10px; cursor: pointer;
+    background: var(--main); border: 1px solid var(--line); box-shadow: 0 1px 3px rgb(0 0 0 / .06);
+    transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
+  .cm-card:hover { border-color: color-mix(in srgb, var(--link) 35%, var(--line)); }
+  .cm-card.on { z-index: 2; border-color: color-mix(in srgb, var(--link) 70%, transparent); background: color-mix(in srgb, var(--link) 5%, var(--main));
+    box-shadow: 0 8px 26px rgb(0 0 0 / .14); }
+  .cm-card.done { opacity: .55; }
+  .cm-quote { margin: 0 0 .45rem; padding-left: .6rem; border-left: 2px solid color-mix(in srgb, var(--link) 55%, transparent);
+    font-size: 13px; color: var(--side-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cm-quote.gone { border-left-style: dashed; font-style: italic; }
+  .cm-body { font-size: 14.5px; line-height: 1.5; color: var(--side-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cm-edit { display: block; width: 100%; min-height: 4.5em; resize: vertical; margin: 0; padding: .5rem .6rem;
+    font: inherit; font-size: 14.5px; line-height: 1.45; color: var(--side-text); background: var(--field);
+    border: 1px solid color-mix(in srgb, var(--link) 50%, var(--field-line)); border-radius: 8px; outline: none; }
+  .cm-hint { margin-top: .35rem; font-size: 12px; color: var(--side-muted); }
+  .cm-meta { display: flex; align-items: center; gap: .1rem; margin-top: .45rem; min-height: 24px; font-size: 12px; color: var(--side-muted); }
+  .cm-meta .grow { flex: 1; }
+  .cm-meta .acts-r { display: flex; gap: .1rem; opacity: 0; transition: opacity 120ms ease; }
+  .cm-card:hover .acts-r, .cm-card.on .acts-r, .cm-card:focus-within .acts-r { opacity: 1; }
+  .cm-meta button { height: 26px; padding: 0 .5rem; border: 0; border-radius: 6px; background: none; color: var(--side-muted);
+    cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+  .cm-meta button:hover { background: var(--btn); color: var(--side-text); }
+  .cm-meta button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .cm-empty { position: absolute; top: 1.4rem; left: .2rem; right: 1.3rem; font-size: 13.5px; line-height: 1.6; color: var(--side-muted); }
+  .cm-empty kbd { font: inherit; font-size: 12px; padding: 0 .3rem; border-radius: 4px; background: var(--btn); color: var(--side-text); }
+  .cm-donesec { flex: none; margin: 0 1.3rem .8rem .2rem; max-height: 45%; overflow-y: auto;
+    background: var(--main); border-top: 1px solid var(--line); padding-top: .5rem; }
+  /* More cards beside the text on screen than the column can hold: all but
+     the one you are on fold to their first lines, until you pick one. */
+  .cm-live .cm-card.tight { padding-bottom: .65rem; }
+  .cm-live .cm-card.tight .cm-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .cm-live .cm-card.tight .cm-meta { display: none; }
+  .cm-donesec .cm-card { position: static; margin: 0 0 .5rem; box-shadow: none; }
+  .cm-donesec > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--side-muted); list-style: none; padding: .2rem 0 .55rem; }
+  .cm-donesec > summary::-webkit-details-marker { display: none; }
+
+  /* ---- in the text: ==highlights== and commented words ---- */
+  /* A marker pen: a soft band of the theme's colour across the lower part of
+     the words. The == around it fades back. */
+  .monaco-editor .hl { border-radius: 3px;
+    background: linear-gradient(180deg, transparent 32%, color-mix(in srgb, var(--link) 26%, transparent) 32%,
+      color-mix(in srgb, var(--link) 26%, transparent) 94%, transparent 94%); }
+  html[data-mode="dark"] .monaco-editor .hl {
+    background: linear-gradient(180deg, transparent 32%, color-mix(in srgb, var(--link) 32%, transparent) 32%,
+      color-mix(in srgb, var(--link) 32%, transparent) 94%, transparent 94%); }
+  /* Struck through: a line across, the words softened but still readable. */
+  .monaco-editor .strike { text-decoration: line-through; text-decoration-thickness: 1.5px;
+    text-decoration-color: color-mix(in srgb, var(--side-text) 75%, transparent); opacity: .55; }
+  /* Commented words: a faint wash and a thin underline, nothing more. */
+  .monaco-editor .cm-anchor { background: color-mix(in srgb, var(--link) 8%, transparent);
+    box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--link) 60%, transparent); cursor: pointer; }
+  .monaco-editor .cm-anchor.on { background: color-mix(in srgb, var(--link) 18%, transparent); }
   .conflict { flex-shrink: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 0 1rem .4rem;
     padding: .5rem .75rem; border-radius: 6px; font-size: 14px; background: #fffaf0; color: #7b341e; border: 1px solid #fbd38d; }
   html[data-mode="dark"] .conflict { background: #3a2a14; color: #fbd38d; border-color: #7b5a1e; }
@@ -211,14 +352,21 @@
      sidebar and the bar, and sets the text in a comfortable centred column,
      the way a writing app does, instead of lines running the width of a
      wide screen. */
-  body.noside .side { display: none; }
   body.fs .side, body.fs .bar { display: none; }
   body.fs:not(.prose) .editwrap { width: min(100%, 980px); margin: 0 auto; padding-top: 1.2rem; }
-  body.fs .toolbar { width: min(100%, 980px); margin: 0 auto; }
   /* Full screen hides the sidebar outright, so its button would claim a state
      it cannot change. */
   body.fs #sideBtn { display: none; }
-  @media (max-width: 720px) { .side { display: none; } }
+  /* A narrow window: the toolbar buttons keep their icons and drop their
+     words (still there for VoiceOver, and in each button's tooltip), so
+     nothing in the toolbar runs into anything else. The notes drawer slides
+     over the page, so it opens at any width. */
+  @media (max-width: 920px) {
+    .toolbar { gap: .15rem; }
+    .tool { padding: 0 .5rem; }
+    .tool .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .crumb { font-size: 13.5px; }
+  }
 
   /* Inside the app's Doc tab: the app's own header is right above, so no
      title bar of our own, and no link back to where you already are. */
@@ -235,6 +383,8 @@
   .menu button:hover, .menu button:focus-visible { background: var(--link); color: var(--on-accent); outline: none; }
   .menu button kbd { font: inherit; font-size: 12px; opacity: .65; }
   .menu hr { border: 0; border-top: 1px solid var(--line); margin: .3rem .2rem; }
+  .menu .menu-h { padding: .3rem .6rem .25rem; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--side-muted); }
   .menu .danger { color: var(--bad); }
   .toast { position: fixed; z-index: 60; left: 50%; bottom: 36px; transform: translateX(-50%); display: flex; gap: .8rem;
     align-items: center; padding: .5rem .9rem; border-radius: 8px; font-size: 14px; background: var(--side-text); color: var(--main); }
@@ -246,8 +396,6 @@
 <div class="bar" id="bar">Task Notes</div>
 <div class="shell">
   <aside class="side" id="side" aria-label="Notes">
-    <a class="back" id="backBtn" href="/" title="Back to Task Notes">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>Task Notes</a>
     <input class="field filter" id="filter" type="search" placeholder="Search notes…" aria-label="Search notes" autocomplete="off" />
     <button class="newnote" id="newDoc" type="button" title="Start a new note">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New note</button>
@@ -256,12 +404,8 @@
       <div class="row" id="allHead">
         <h2 id="docsLabel">All notes</h2>
         <div class="acts">
-          <button class="iconbtn" id="newFolder" type="button" title="New folder" aria-label="New folder">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></svg>
-          </button>
-          <button class="iconbtn" id="collapseAll" type="button" title="Collapse all folders" aria-label="Collapse all folders">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 12h7"/></svg>
-          </button>
+          <button class="textbtn" id="newFolder" type="button" title="New folder">+ Folder</button>
+          <button class="textbtn" id="collapseAll" type="button" title="Close every folder">Collapse</button>
         </div>
       </div>
       <ul class="docs" id="docs" aria-labelledby="docsLabel"></ul>
@@ -273,16 +417,11 @@
     <h2><label for="theme">Theme</label></h2>
     <select id="theme"></select>
 
-    <h2><label for="writeFont">Writing font</label></h2>
-    <select id="writeFont">
-      <option value="soft">Soft — rounded</option>
-      <option value="serif">Serif — New York</option>
-      <option value="sans">Sans — the system font</option>
-      <option value="mono">Mono — like code</option>
-    </select>
-
     <h2>Shortcuts</h2>
     <dl class="keys">
+      <dt>⇧⌘H</dt><dd>Highlight the selected words (again to take it off)</dd>
+      <dt>⇧⌘X</dt><dd>Strike through the selected words (again to take it off)</dd>
+      <dt>⌥⌘M</dt><dd>Comment on the selected words</dd>
       <dt>⌘S</dt><dd>Save now</dd>
       <dt>⌘\</dt><dd>Hide or show this sidebar</dd>
       <dt>⌃⌘F</dt><dd>Full screen</dd>
@@ -307,19 +446,51 @@
 
   <main class="main">
     <div class="toolbar" role="toolbar" aria-label="Doc">
-      <button class="tool" id="sideBtn" type="button" aria-pressed="true" aria-keyshortcuts="Meta+Backslash" title="Hide sidebar (⌘\)" aria-label="Sidebar">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 4.5v15"/></svg>
+      <a class="tool" id="backBtn" href="/" title="Back to Task Notes" aria-label="Back to Task Notes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><img class="mini-logo" src="/logo.svg" alt="" width="20" height="20" /><span class="lbl">Task Notes</span></a>
+      <button class="tool" id="sideBtn" type="button" aria-pressed="false" aria-keyshortcuts="Meta+Backslash" aria-label="Notes" title="Open the notes list (⌘\)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 4.5v15"/></svg><span class="lbl">Notes</span>
       </button>
       <nav class="crumb" aria-label="Location">
         <span>doc</span><span class="sep" aria-hidden="true">›</span>
         <span id="crumbFolder" hidden></span>
       </nav>
       <span class="spring"></span>
-      <button class="tool" id="smaller" type="button" aria-keyshortcuts="Meta+Minus" title="Smaller text (⌘−)" aria-label="Smaller text">A−</button>
-      <span class="size" id="size" aria-label="Text size"></span>
-      <button class="tool" id="bigger" type="button" aria-keyshortcuts="Meta+Equal" title="Bigger text (⌘=)" aria-label="Bigger text">A+</button>
-      <button class="tool" id="fsBtn" type="button" aria-pressed="false" aria-keyshortcuts="Control+Meta+F" title="Full screen (⌃⌘F)" aria-label="Full screen">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <button class="tool" id="hlBtn" type="button" aria-keyshortcuts="Meta+Shift+H" aria-label="Highlight" title="Highlight the selected words (⇧⌘H)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5L11 18H6v-5z"/><path d="M4 21h16"/></svg><span class="lbl">Highlight</span>
+      </button>
+      <button class="tool" id="stBtn" type="button" aria-keyshortcuts="Meta+Shift+X" aria-label="Strike" title="Strike through the selected words (⇧⌘X)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/><path d="M16.5 7.5c-.6-1.8-2.4-3-4.6-3-2.6 0-4.4 1.5-4.4 3.4 0 1.2.6 2.1 1.8 2.8M8 16.4c.6 1.9 2.4 3.1 4.6 3.1 2.6 0 4.4-1.5 4.4-3.5 0-.8-.2-1.4-.7-2"/></svg><span class="lbl">Strike</span>
+      </button>
+      <button class="tool" id="cmBtn" type="button" aria-keyshortcuts="Meta+Alt+M" aria-pressed="false" aria-label="Comment" title="Comment on the selected words, or show comments (⌥⌘M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/></svg><span class="lbl">Comment</span>
+        <span class="count" id="cmCount" hidden></span>
+      </button>
+      <!-- How the page reads — text size, page width, font — in one small
+           panel, rather than a row of steppers along the top. -->
+      <span class="popwrap">
+        <button class="tool aa" id="aaBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="aaPop" aria-label="Text" title="Text size, page width and font"><span class="aa-g" aria-hidden="true">Aa</span><span class="lbl">Text</span></button>
+        <div class="pop" id="aaPop" role="dialog" aria-label="Text and page" hidden>
+          <div class="pop-row">
+            <span class="pop-l" id="sizeL">Text size</span>
+            <div class="stepper" role="group" aria-labelledby="sizeL">
+              <button class="tool" id="smaller" type="button" aria-keyshortcuts="Meta+Minus" title="Smaller text (⌘−)" aria-label="Smaller text">A−</button>
+              <span class="size" id="size" aria-label="Text size"></span>
+              <button class="tool" id="bigger" type="button" aria-keyshortcuts="Meta+Equal" title="Bigger text (⌘=)" aria-label="Bigger text">A+</button>
+            </div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-l" id="widthL">Page width</span>
+            <div class="seg" id="widthSeg" role="group" aria-labelledby="widthL"></div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-l" id="fontL">Font</span>
+            <div class="seg" id="fontSeg" role="group" aria-labelledby="fontL"></div>
+          </div>
+        </div>
+      </span>
+      <button class="tool" id="fsBtn" type="button" aria-pressed="false" aria-keyshortcuts="Control+Meta+F" aria-label="Full screen" title="Full screen (⌃⌘F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl" id="fsLabel">Full screen</span>
       </button>
     </div>
     <div class="conflict" id="conflict" role="alert" hidden>
@@ -327,13 +498,27 @@
       <button class="btn" id="keepMine">Keep mine</button>
       <button class="btn" id="takeTheirs">Use the other version</button>
     </div>
-    <div class="head"><input class="title" id="title" aria-label="Doc title" placeholder="Untitled" spellcheck="false" /></div>
-    <div class="editwrap" id="editwrap"><div id="editor" aria-label="Doc text"></div></div>
+    <div class="paper">
+      <div class="sheet">
+        <div class="head"><input class="title" id="title" aria-label="Doc title" placeholder="Untitled" spellcheck="false" /></div>
+        <div class="editwrap" id="editwrap"><div id="editor" aria-label="Doc text"></div><div class="vbar" id="vbar" aria-hidden="true"><i></i></div></div>
+      </div>
+      <!-- Comments: little cards beside the page, one for each note left on
+           the text. Hidden until there is one, or you ask for them. -->
+      <aside class="rail" id="rail" aria-label="Comments" hidden>
+        <div class="rail-head">
+          <span>Comments</span><span class="rail-n" id="railN"></span>
+          <span class="grow"></span>
+          <button class="textbtn" id="railClose" type="button" title="Hide comments">Hide</button>
+        </div>
+        <div class="rail-list" id="railList"></div>
+      </aside>
+    </div>
     <footer class="statusbar" aria-label="Doc status">
       <span class="status" id="status" role="status"><i aria-hidden="true"></i><span id="statusText">Loading…</span></span>
       <span class="grow"></span>
       <span id="sbWords">0 words</span><span id="sbPos">Ln 1, Col 1</span>
-      <select class="sbsel" id="lang" aria-label="Language" title="Language — how this doc is coloured"></select>
+      <label class="fmt" title="Is this a note, or code in some language?">Format <select class="sbsel" id="lang" aria-label="Format"></select></label>
     </footer>
   </main>
 </div>
@@ -354,11 +539,11 @@
 
   // The languages worth offering for notes. Values are Monaco's ids.
   const LANGS = [
-    ['plaintext', 'plaintext'], ['markdown', 'markdown'], ['javascript', 'javascript'], ['typescript', 'typescript'],
-    ['json', 'json'], ['python', 'python'], ['go', 'go'], ['rust', 'rust'], ['java', 'java'], ['kotlin', 'kotlin'],
-    ['swift', 'swift'], ['c', 'c'], ['cpp', 'c++'], ['csharp', 'c#'], ['ruby', 'ruby'], ['php', 'php'],
-    ['sql', 'sql'], ['shell', 'shell'], ['yaml', 'yaml'], ['xml', 'xml'], ['html', 'html'], ['css', 'css'],
-    ['dockerfile', 'dockerfile'], ['graphql', 'graphql'], ['proto', 'protobuf'],
+    ['markdown', 'Note (Markdown)'], ['plaintext', 'Plain text'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],
+    ['json', 'JSON'], ['python', 'Python'], ['go', 'Go'], ['rust', 'Rust'], ['java', 'Java'], ['kotlin', 'Kotlin'],
+    ['swift', 'Swift'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'], ['ruby', 'Ruby'], ['php', 'PHP'],
+    ['sql', 'SQL'], ['shell', 'Shell'], ['yaml', 'YAML'], ['xml', 'XML'], ['html', 'HTML'], ['css', 'CSS'],
+    ['dockerfile', 'Dockerfile'], ['graphql', 'GraphQL'], ['proto', 'Protobuf'],
   ];
   $('lang').innerHTML = LANGS.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
 
@@ -370,8 +555,18 @@
   let timer = null;
   let applying = false;        // setValue from the server is not an edit
   let titleTouched = false;    // once renamed by hand, the first line stops naming it
+  let pendingTitle = '';       // a name typed into a new doc before it was first saved
   let newDocFolder = '';       // the folder a new doc goes in, once it is saved
+  let openSeq = 0;             // goes up whenever another doc (or a new one) is opened
   const SAVE_MS = 600;
+  // Notes whose ==marks== tidy was undone: left as they are for the rest of
+  // this session, so the tidy does not simply happen again on the next open.
+  const noTidy = new Set();
+  try { JSON.parse(sessionStorage.getItem('pad.noTidy') || '[]').forEach((id) => noTidy.add(id)); } catch {}
+  const keepUntidied = (id) => {
+    noTidy.add(id);
+    try { sessionStorage.setItem('pad.noTidy', JSON.stringify([...noTidy])); } catch {}
+  };
 
   // Per browser, like Rustpad: conveniences, not something to sync.
   const store = {
@@ -384,14 +579,22 @@
     $('statusText').textContent = text;
     $('status').className = 'status' + (kind ? ' ' + kind : '');
   }
+  // Requests that change something: how many are on their way, and how many
+  // have come back. A look at the server for changes made elsewhere is only
+  // trusted when none went or came while it looked (see reloadIfChanged).
+  let writing = 0, written = 0;
   async function api(method, path, body) {
-    const r = await fetch(path, {
-      method, headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    let j = {};
-    try { j = await r.json(); } catch {}
-    return { code: r.status, body: j };
+    const w = method !== 'GET';
+    if (w) writing++;
+    try {
+      const r = await fetch(path, {
+        method, headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      let j = {};
+      try { j = await r.json(); } catch {}
+      return { code: r.status, body: j };
+    } finally { if (w) { writing--; written++; } }
   }
 
   // ----------------------------------------------------------------- theme
@@ -425,28 +628,39 @@
     const l = (text.split('\n').find((x) => x.trim()) || '').replace(/^#+\s*/, '').trim();
     return l.slice(0, 80) || 'Untitled';
   }
+  // A note is named by its first line until you name it yourself: a note
+  // still called Untitled, or called exactly what its first line says, is
+  // one you have not named.
+  const autoNamed = (title, content) => !title || title === 'Untitled' || title === firstLine(content || '');
   function schedule() {
     dirty = true;
     status('Saving…', 'saving');
     clearTimeout(timer);
     timer = setTimeout(save, SAVE_MS);
   }
+  // A save already on its way: wait until it is back, so that its answer
+  // lands on the doc it was for and not on the next one.
+  async function idle() { while (saving) await new Promise((r) => setTimeout(r, 25)); }
   // Every save names the version it started from, so an edit made in the
   // app meanwhile is noticed instead of quietly overwritten.
   async function save(force) {
     if (!dirty || saving || !editor) return;
     saving = true;
-    const content = editor.getValue();
+    const content = editor.getValue(), seq = openSeq;
     try {
       if (!doc) {
-        // A new doc only exists once there is something in it — otherwise
-        // every visit to /pad would leave an empty one behind.
+        // A new doc only exists once there is something in it — words, or
+        // a name — otherwise every visit to /pad would leave an empty one.
         const r = await api('POST', '/api/documents', {
-          title: titleTouched ? ($('title').value.trim() || 'Untitled') : firstLine(content),
+          title: pendingTitle || firstLine(content),
           content, language: $('lang').value, folder: newDocFolder,
         });
         if (r.code !== 201) throw new Error(r.body.error || 'could not create');
+        // You went to another doc while this one was being made: it is
+        // there, in the list, and the page stays where you went.
+        if (seq !== openSeq) { loadList(); tell('tn:docs-changed', r.body.document.id); return; }
         doc = r.body.document;
+        pendingTitle = '';
         newDocFolder = '';
         history.replaceState(null, '', location.pathname + location.search + '#' + doc.id);
         dirty = editor.getValue() !== content;
@@ -454,18 +668,27 @@
         tell('tn:doc-open', doc.id);
         tell('tn:docs-changed', doc.id);
       } else {
-        const patch = { content };
+        // Comments go along with the text, so where they sit is saved with
+        // the words they sit on.
+        const id = doc.id;
+        const patch = { content, comments: commentsForSave(), highlights: highlightsForSave() };
         if (!force) patch.baseVersion = doc.version;
-        if (!titleTouched && doc.title === 'Untitled' && content.trim()) patch.title = firstLine(content);
-        const r = await api('PUT', '/api/documents/' + doc.id, patch);
+        // Not named by you yet: the name follows the first line, as it is now.
+        if (!titleTouched && content.trim() && firstLine(content) !== doc.title) patch.title = firstLine(content);
+        const r = await api('PUT', '/api/documents/' + id, patch);
+        // Another doc is open now: this answer is about the one you left.
+        if (seq !== openSeq || !doc || doc.id !== id) return;
         if (r.code === 409) { $('conflict').hidden = false; status('Changed elsewhere', 'bad'); return; }
         if (r.code !== 200) throw new Error(r.body.error || 'save failed');
+        const renamed = r.body.document.title !== doc.title;
         doc = r.body.document;
         dirty = editor.getValue() !== content;
+        if (renamed) { loadList(); tell('tn:docs-changed', doc.id); }
       }
       paintTitle();
       if (dirty) schedule(); else status('Saved on this Mac');
     } catch (e) {
+      if (seq !== openSeq) return;
       status(/fetch|network|Failed/i.test(String(e)) ? 'Not saved — is Task Notes running?' : 'Not saved — ' + e.message, 'bad');
       clearTimeout(timer);
       timer = setTimeout(save, 3000);
@@ -477,27 +700,52 @@
   $('takeTheirs').onclick = async () => { $('conflict').hidden = true; dirty = false; await open(doc.id); };
 
   // ---------------------------------------------------------------- title
+  // A name you gave it is shown as the title. One it only has from its first
+  // line (or none at all) is shown faintly, as the field's placeholder, with
+  // the field itself empty: clicking in and typing gives it a name of your
+  // own, rather than adding to "Untitled", and the first line is not
+  // repeated in bold right above itself.
+  const titleValue = () => (doc ? (titleTouched ? doc.title : '') : pendingTitle);
   function paintTitle() {
-    // A new doc shows the placeholder until it has a name.
-    const t = doc ? doc.title : '';
-    if (document.activeElement !== $('title')) $('title').value = t;
+    const t = doc ? doc.title : pendingTitle;
+    $('title').placeholder = doc && !titleTouched ? doc.title || 'Untitled' : 'Untitled';
+    if (document.activeElement !== $('title')) $('title').value = titleValue();
     document.title = (t || 'New doc') + ' — Task Notes';
     const f = doc ? doc.folder : newDocFolder;
     $('crumbFolder').textContent = (f || '').split('/').join(' › ');
     $('crumbFolder').hidden = !f;
   }
   $('title').onkeydown = (e) => {
-    // Enter goes on into the text, as it would after a heading.
+    // Enter keeps the name and goes on into the text, as after a heading.
     if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); if (editor) editor.focus(); }
-    if (e.key === 'Escape') { $('title').value = doc ? doc.title : ''; $('title').blur(); }
+    if (e.key === 'Escape') { $('title').value = titleValue(); $('title').blur(); }
   };
   $('title').onblur = async () => {
     const t = $('title').value.trim();
-    if (!t || (doc && t === doc.title)) { paintTitle(); return; }
-    titleTouched = true;
-    if (!doc) { paintTitle(); return; }         // used when the doc is created
-    const r = await api('PUT', '/api/documents/' + doc.id, { title: t });
-    if (r.code === 200) { doc = r.body.document; loadList(); tell('tn:docs-changed', doc.id); }
+    if (!doc) {
+      // Not saved yet: the name waits, and becomes the doc's when it is
+      // made — which a name is reason enough to do.
+      if (t === pendingTitle) { paintTitle(); return; }
+      pendingTitle = t; titleTouched = !!t;
+      paintTitle();
+      if (t) schedule();
+      return;
+    }
+    const id = doc.id;
+    let title = t;
+    if (!t) {
+      // Emptied: back to being named by its first line.
+      if (!titleTouched) { paintTitle(); return; }
+      titleTouched = false;
+      title = firstLine(editor ? editor.getValue() : '');
+    } else {
+      const same = t === doc.title;
+      titleTouched = true;
+      if (same) { paintTitle(); return; }
+    }
+    if (title === doc.title) { paintTitle(); return; }
+    const r = await api('PUT', '/api/documents/' + id, { title });
+    if (r.code === 200 && doc && doc.id === id) { doc = r.body.document; loadList(); tell('tn:docs-changed', doc.id); }
     paintTitle();
   };
 
@@ -512,7 +760,13 @@
     mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace',
   };
   let writeFont = FONTS[store.get('pad.writeFont')] ? store.get('pad.writeFont') : 'soft';
-  $('writeFont').value = writeFont;
+  // In the Aa panel, each choice is written in its own font.
+  const FONT_NAMES = [['soft', 'Soft'], ['serif', 'Serif'], ['sans', 'Sans'], ['mono', 'Mono']];
+  $('fontSeg').innerHTML = FONT_NAMES.map(([k, name]) =>
+    '<button type="button" data-f="' + k + '" style="font-family: ' + esc(FONTS[k]) + '">' + name + '</button>').join('');
+  const paintFontSeg = () => $('fontSeg').querySelectorAll('button').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.f === writeFont)));
+  paintFontSeg();
   const isProse = () => PROSE.has($('lang').value);
   // The editor options that differ between prose and code.
   function modeOptions() {
@@ -525,6 +779,11 @@
       renderLineHighlight: prose ? 'none' : 'line',
       guides: { indentation: !prose },
       matchBrackets: prose ? 'never' : 'always',
+      // In a note, selecting a word does not tint every other copy of it.
+      selectionHighlight: !prose, occurrencesHighlight: 'off',
+      // Prose scrolls by the slim bar at the page's edge (#vbar) instead.
+      scrollbar: { vertical: prose ? 'hidden' : 'auto', horizontal: 'auto',
+        verticalScrollbarSize: 9, horizontalScrollbarSize: 9, useShadows: false },
     };
   }
   function paintLang() {
@@ -533,10 +792,11 @@
     document.documentElement.style.setProperty('--writing', prose && writeFont !== 'mono' ? FONTS[writeFont] : FONTS.sans);
     if (editor) editor.updateOptions(modeOptions());
   }
-  $('writeFont').onchange = () => {
-    writeFont = $('writeFont').value;
+  $('fontSeg').onclick = (e) => {
+    const b = e.target.closest('button[data-f]'); if (!b) return;
+    writeFont = b.dataset.f;
     store.set('pad.writeFont', writeFont);
-    paintLang();
+    paintFontSeg(); paintLang();
   };
   paintLang();
   $('lang').onchange = async () => {
@@ -545,8 +805,9 @@
     paintLang();
     if (!doc) store.set('pad.lang', lang);
     if (doc) {
-      const r = await api('PUT', '/api/documents/' + doc.id, { language: lang });
-      if (r.code === 200) doc = r.body.document;
+      const id = doc.id;
+      const r = await api('PUT', '/api/documents/' + id, { language: lang });
+      if (r.code === 200 && doc && doc.id === id) doc = r.body.document;
     }
   };
 
@@ -585,6 +846,35 @@
     allFolders = f.body.folders
       || [...new Set(allDocs.filter((d) => d.folder).flatMap((d) => ancestors(d.folder)))].sort();
     paintList();
+    if ($('filter').value.trim()) runSearch();
+  }
+
+  // Searching looks through what the notes say, not only their names: the
+  // server finds them (?q=) and sends a line of each around the words, shown
+  // under its name. A server too old to search sends every note and no
+  // lines; then the names are filtered here, as they always were.
+  let searchHits = null;       // id → the line that matched, while searching
+  let searchSeq = 0, searchTimer = null;
+  async function runSearch() {
+    const q = $('filter').value.trim(), seq = ++searchSeq;
+    if (!q) { searchHits = null; paintList(); return; }
+    let r = null;
+    try { r = await api('GET', '/api/documents?q=' + encodeURIComponent(q)); } catch {}
+    if (seq !== searchSeq) return;
+    const list = r && r.code === 200 && Array.isArray(r.body.documents) ? r.body.documents : null;
+    searchHits = list && (!list.length || list.some((d) => typeof d.snippet === 'string'))
+      ? new Map(list.map((d) => [d.id, d.snippet || ''])) : null;
+    paintList();
+  }
+  // The words searched for, in bold, in the line shown.
+  function snipHtml(s, q) {
+    const low = s.toLowerCase();
+    let out = '', i = 0;
+    if (q) for (let at = low.indexOf(q); at >= 0; at = low.indexOf(q, at + q.length)) {
+      out += esc(s.slice(i, at)) + '<b>' + esc(s.slice(at, at + q.length)) + '</b>';
+      i = at + q.length;
+    }
+    return out + esc(s.slice(i));
   }
 
   // Folder paths and docs into nested nodes. A doc filed in a folder the
@@ -613,12 +903,14 @@
     + '<path class="flap" d="M1.75 7.1c0-.83.67-1.5 1.5-1.5h9.5c.83 0 1.5.67 1.5 1.5v4.65a1.75 1.75 0 0 1-1.75 1.75h-9a1.75 1.75 0 0 1-1.75-1.75z"/></svg>';
   const DOC_IC = '<svg class="dic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h5.3l3 3v9.4H4z"/><path d="M9.2 1.8v3.1h3.1"/></svg>';
 
-  function docRow(d, here) {
+  function docRow(d, here, q) {
+    const snip = q && searchHits ? searchHits.get(d.id) : undefined;
+    const name = '<span class="dname">' + esc(d.title || 'Untitled') + '</span>';
     return '<li><a href="#' + encodeURIComponent(d.id) + '" data-id="' + esc(d.id) + '" draggable="true"'
-      + (d.id === here ? ' aria-current="page"' : '') + ' aria-haspopup="menu">'
+      + (d.id === here ? ' aria-current="page"' : '') + ' aria-haspopup="menu"' + (snip ? ' class="hit"' : '') + '>'
       + DOC_IC
-      + '<span class="dname">' + esc(d.title || 'Untitled') + '</span>'
-      + (d.pinned ? '<span class="pin" aria-label="Pinned">📌</span>' : '') + '</a></li>';
+      + (snip ? '<span class="dtext">' + name + '<span class="snip">' + snipHtml(snip, q) + '</span></span>' : name)
+      + (d.pinned ? '<svg class="pin" viewBox="0 0 16 16" aria-label="Pinned"><path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5"/></svg>' : '') + '</a></li>';
   }
   function folderRow(n, inner, count, open) {
     return '<li class="folder' + (open ? ' open' : '') + '" data-folder="' + esc(n.path) + '">'
@@ -634,10 +926,10 @@
   // name matches (with all it holds) or when something under it does — open,
   // since that is the point.
   function paintNode(n, q, here, showAll) {
-    const hit = (d) => (d.title || 'Untitled').toLowerCase().includes(q);
+    const hit = (d) => (d.title || 'Untitled').toLowerCase().includes(q) || (!!searchHits && searchHits.has(d.id));
     const all = !q || showAll || (!!n.path && n.name.toLowerCase().includes(q));
     const inner = sortedKids(n).map((k) => paintNode(k, q, here, all)).join('')
-      + (all ? n.docs : n.docs.filter(hit)).map((d) => docRow(d, here)).join('');
+      + (all ? n.docs : n.docs.filter(hit)).map((d) => docRow(d, here, q)).join('');
     if (!n.path) return inner;
     if (q && !all && !inner) return '';
     return folderRow(n, inner, total(n), !!q || openFolders.has(n.path));
@@ -666,7 +958,8 @@
     paintQuick(q, here);
     // Moving between docs changes only which one is current: no rebuild, so
     // a folder mid-way through opening keeps opening.
-    const sig = JSON.stringify([q, allFolders, allDocs.map((d) => [d.id, d.title, d.folder, d.pinned])]);
+    const sig = JSON.stringify([q, allFolders, allDocs.map((d) => [d.id, d.title, d.folder, d.pinned]),
+      q && searchHits ? [...searchHits] : null]);
     if (sig === listSig) {
       $('docs').querySelectorAll('a[data-id]').forEach((a) => {
         if (a.dataset.id === here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -675,7 +968,7 @@
     }
     listSig = sig;
     $('docs').innerHTML = paintNode(buildTree(), q, here, false)
-      || '<li class="none">' + (q ? 'Nothing matches that.' : 'No notes yet — press New note and jot something down ✎') + '</li>';
+      || '<li class="none">' + (q ? 'Nothing matches that.' : 'No notes yet. Press New note to start one.') + '</li>';
   }
   const folderEl = (f) => [...$('docs').querySelectorAll('li.folder')].find((li) => li.dataset.folder === f);
   const rowOf = (li) => li.querySelector(':scope > .frow');
@@ -702,11 +995,18 @@
     const where = selFolder ? ' in ' + baseName(selFolder) : '';
     $('newFolder').title = 'New folder' + where;
     $('newFolder').setAttribute('aria-label', 'New folder' + where);
-    $('newDoc').title = 'Start a new doc' + where;
   }
 
-  $('filter').oninput = paintList;
-  $('newDoc').onclick = () => startNewIn(selFolder);
+  // The names filter at once; what the notes say follows a moment later.
+  $('filter').oninput = () => {
+    searchHits = null; searchSeq++;
+    paintList();
+    clearTimeout(searchTimer);
+    if ($('filter').value.trim()) searchTimer = setTimeout(runSearch, 140);
+  };
+  // New note, at the top of the drawer, always starts one at the top level;
+  // a folder's own "New doc in here" files it in that folder.
+  $('newDoc').onclick = () => startNewIn('');
   $('newFolder').onclick = () => editFolderName(null, selFolder);
   $('collapseAll').onclick = () => { [...openFolders].forEach((f) => setOpen(f, false)); };
   $('openBrowser').onclick = () => { if (doc) tell('tn:open-browser', doc.id); };
@@ -724,10 +1024,16 @@
   });
 
   // ---------------------------------------------------------- the folders
-  function startNewIn(folder) {
+  async function startNewIn(folder) {
+    // Clearing the address quietly: setting location.hash would also fire
+    // hashchange, and open a second new doc on top of this one.
+    if (location.hash) history.pushState(null, '', location.pathname + location.search);
+    await openFromHash();
     newDocFolder = folder || '';
     revealFolder(newDocFolder);
-    location.hash = ''; openFromHash();
+    paintTitle();
+    // On to the page to write it, as New note does.
+    setSide(false);
   }
 
   // A name typed straight into the list, the way VS Code asks for one: a new
@@ -964,39 +1270,94 @@
   async function open(id) {
     const r = await api('GET', '/api/documents/' + encodeURIComponent(id));
     if (r.code !== 200) { status(r.code === 404 ? 'No such doc' : 'Could not open it', 'bad'); return false; }
+    openSeq++;
     doc = r.body.document;
-    newDocFolder = '';
-    titleTouched = doc.title !== 'Untitled';
+    newDocFolder = ''; pendingTitle = '';
     // Like VS Code revealing the file you open: its folders open around it.
     revealFolder(doc.folder);
     setSel(doc.folder, false);
     const lang = doc.language || 'markdown';
     $('lang').value = LANGS.some(([v]) => v === lang) ? lang : 'plaintext';
     paintLang();
+    $('conflict').hidden = true;
+    status('Saved on this Mac');
+    showDoc(false);
+    tell('tn:doc-open', doc.id);
+    return true;
+  }
+  // The doc's text and marks onto the page — on opening it, and again when
+  // it changed elsewhere (then the caret and the scroll stay where they
+  // were). Old ==marks== and ~~marks~~ come out of the text here, and become
+  // highlights and strikes beside it; the toast that says so can put it all
+  // back exactly as it was.
+  function showDoc(keepPlace) {
+    const before = noTidy.has(doc.id) ? null : tidyFences(doc);
+    titleTouched = !(autoNamed(doc.title, doc.content) || (before && autoNamed(doc.title, before.content)));
+    const pos = keepPlace && editor.getPosition(), top = keepPlace ? editor.getScrollTop() : 0;
+    fitWrap();
     applying = true;
     editor.setValue(doc.content || '');
     monaco.editor.setModelLanguage(editor.getModel(), $('lang').value);
     applying = false;
+    if (pos) { editor.setPosition(pos); editor.setScrollTop(top); }
     dirty = false;
-    $('conflict').hidden = true;
     paintTitle(); paintCounts();
-    status('Saved on this Mac');
-    tell('tn:doc-open', doc.id);
-    return true;
+    placeHighlights(doc.highlights); placeComments(doc.comments); resetMarkHistory();
+    if (before) {
+      dirty = true; schedule();
+      const id = doc.id, undo = () => untidy(id, before);
+      undo.tidy = true;
+      toast('Turned the old == and ~~ marks into highlights', undo);
+    }
+  }
+  // Undo for the tidy: the note's text exactly as it was, ==marks== and all,
+  // with its highlights and comments as they were, saved like that. It is
+  // left alone for the rest of this session.
+  async function untidy(id, before) {
+    keepUntidied(id);
+    const here = () => doc && doc.id === id;
+    if (here()) { clearTimeout(timer); await idle(); }
+    const cur = here() ? doc : ((await api('GET', '/api/documents/' + encodeURIComponent(id))).body || {}).document;
+    if (!cur) return toast('Could not put it back');
+    const r = await api('PUT', '/api/documents/' + encodeURIComponent(id),
+      { content: before.content, highlights: before.highlights, comments: before.comments, baseVersion: cur.version });
+    if (r.code !== 200) {
+      if (here() && dirty) schedule();
+      return toast(r.code === 409 ? 'It changed elsewhere meanwhile — left as it is' : 'Could not put it back');
+    }
+    if (here()) { doc = r.body.document; showDoc(true); status('Saved on this Mac'); }
+    toast('Put back as it was');
   }
   function startNew() {
-    doc = null; dirty = false; titleTouched = false;
+    openSeq++;
+    doc = null; dirty = false; titleTouched = false; pendingTitle = '';
+    fitWrap();
     applying = true; editor.setValue(''); applying = false;
     $('lang').value = store.get('pad.lang') || 'markdown';
     paintLang();
     monaco.editor.setModelLanguage(editor.getModel(), $('lang').value);
     history.replaceState(null, '', location.pathname + location.search);
     paintTitle(); paintCounts();
+    placeHighlights([]); placeComments([]); resetMarkHistory();
     status('New — saved once you type');
     editor.focus();
   }
-  async function openFromHash() {
-    if (dirty) { clearTimeout(timer); await save(); }
+  // Going to another doc. One at a time and in order, and only once whatever
+  // is still on its way for the doc you are leaving — its text, and marks
+  // waiting to be saved — has got there.
+  let opening = Promise.resolve();
+  function openFromHash() {
+    opening = opening.then(openNow, openNow);
+    return opening;
+  }
+  async function openNow() {
+    // Nothing until Monaco is ready: it calls this itself then, and so
+    // picks up a hash that changed before.
+    if (!editor) return;
+    clearTimeout(timer);
+    await idle();
+    if (dirty) { await save(); await idle(); }
+    await flushMarks();
     const id = decodeURIComponent(location.hash.slice(1));
     if (id) { if (await open(id)) editor.focus(); } else startNew();
     loadList();
@@ -1018,7 +1379,7 @@
       null,
       ['Rename…', () => renameDoc(d)],
       [d.pinned ? 'Unpin' : 'Pin to top', () => pinDoc(d)],
-      ['Move to…', () => openMenu(moveItems(d), menuAt.x, menuAt.y, menuReturn, 'Move to'), '›'],
+      ['Move to…', () => openMenu(moveItems(d), menuAt.x, menuAt.y, menuReturn, 'Move to', 'Move to'), '›'],
       ['Duplicate', () => duplicateDoc(d)],
       ['Copy link', () => copyLink(d)],
       null,
@@ -1049,15 +1410,18 @@
       [open ? 'Collapse' : 'Expand', () => setOpen(name, !open)],
       null,
       ['Rename…', () => editFolderName(name), 'F2'],
-      ['Move to…', () => openMenu(folderMoveItems(name), menuAt.x, menuAt.y, menuReturn, 'Move to'), '›'],
+      ['Move to…', () => openMenu(folderMoveItems(name), menuAt.x, menuAt.y, menuReturn, 'Move to', 'Move to'), '›'],
       ['Delete folder', () => deleteFolder(name), '', 'danger'],
     ];
   }
-  function openMenu(items, x, y, returnTo, label) {
+  // `heading`, for a menu opened from another (Move to…): a line at the top
+  // saying what picking one of these does.
+  function openMenu(items, x, y, returnTo, label, heading) {
     menuReturn = returnTo || null;
     menuAt = { x, y };
     menu.setAttribute('aria-label', label || 'Doc actions');
-    menu.innerHTML = items.map((it, i) => it === null ? '<hr role="separator">'
+    menu.innerHTML = (heading ? '<div class="menu-h" role="presentation">' + esc(heading) + '</div>' : '')
+      + items.map((it, i) => it === null ? '<hr role="separator">'
       : '<button type="button" role="menuitem" data-i="' + i + '"' + (it[3] ? ' class="' + it[3] + '"' : '') + '>'
         + esc(it[0]) + (it[2] ? '<kbd aria-hidden="true">' + it[2] + '</kbd>' : '') + '</button>').join('');
     menu.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => { closeMenu(false); items[+b.dataset.i][1](); }; });
@@ -1167,9 +1531,10 @@
     toastUndo = undo || null;
     $('toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { $('toast').hidden = true; toastUndo = null; }, undo ? 8000 : 2500);
+    toastTimer = setTimeout(hideToast, undo ? 8000 : 2500);
   }
-  $('toastUndo').onclick = async () => { const u = toastUndo; $('toast').hidden = true; toastUndo = null; if (u) await u(); };
+  function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; toastUndo = null; }
+  $('toastUndo').onclick = async () => { const u = toastUndo; hideToast(); if (u) await u(); };
 
   async function renameDoc(d) {
     if (!doc || doc.id !== d.id) { location.hash = encodeURIComponent(d.id); await openFromHash(); }
@@ -1188,6 +1553,11 @@
     const src = g.body.document;
     const r = await api('POST', '/api/documents', { title: (src.title || 'Untitled') + ' (copy)', content: src.content || '', language: src.language || '', folder: src.folder || '' });
     if (r.code !== 201) return toast('Could not duplicate it');
+    // Its highlights, strikes and comments come too: the same words, so the
+    // same places, each under a new id of its own.
+    const hl = (src.highlights || []).map((h) => Object.assign({}, h, { id: newId() }));
+    const cm = (src.comments || []).map((c) => Object.assign({}, c, { id: newId() }));
+    if (hl.length || cm.length) await api('PUT', '/api/documents/' + r.body.document.id, { highlights: hl, comments: cm });
     tell('tn:docs-changed', r.body.document.id);
     location.hash = encodeURIComponent(r.body.document.id);
     toast('Duplicated');
@@ -1218,15 +1588,33 @@
 
   // ------------------------------------------------ sidebar, size, screen
   function setSide(show) {
-    document.body.classList.toggle('noside', !show);
+    document.body.classList.toggle('side-open', show);
     $('sideBtn').setAttribute('aria-pressed', String(show));
-    $('sideBtn').title = (show ? 'Hide' : 'Show') + ' sidebar (⌘\\)';
+    $('sideBtn').title = (show ? 'Close' : 'Open') + ' the notes list (⌘\\)';
     store.set('pad.side', show ? '1' : '0');
-    if (editor) editor.layout();
+    // Opening it fetches the list afresh, so notes made elsewhere meanwhile
+    // (by Claude, or on the other Mac) are in it.
+    if (show) { loadList(); setTimeout(() => $('filter').focus(), 80); }
+    // Settings & shortcuts fold away again with it.
+    else document.querySelector('.side .more').open = false;
   }
-  const toggleSide = () => setSide(document.body.classList.contains('noside'));
+  const sideOpen = () => document.body.classList.contains('side-open');
+  // Full screen has no drawer to show.
+  const toggleSide = () => { if (!inFs()) setSide(!sideOpen()); };
   $('sideBtn').onclick = toggleSide;
-  setSide(store.get('pad.side') !== '0');
+  // Closed until you want it: the page alone, every time.
+  setSide(false);
+  // A click back on the page, or Esc, puts it away again.
+  document.addEventListener('mousedown', (e) => {
+    if (sideOpen() && !e.target.closest('#side, #sideBtn, .menu, .toast')) setSide(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sideOpen() && menu.hidden && !folderEditing) { e.preventDefault(); setSide(false); }
+  });
+  // So does picking a note, or starting one.
+  $('quick').addEventListener('click', (e) => { if (e.target.closest('a[data-id]')) setSide(false); });
+  $('docs').addEventListener('click', (e) => { if (e.target.closest('a[data-id]')) setSide(false); });
+  $('newDoc').addEventListener('click', () => setSide(false));
 
   const SIZES = { min: 11, max: 28, def: 17 };
   let fontSize = Math.min(SIZES.max, Math.max(SIZES.min, parseInt(store.get('pad.font') || SIZES.def, 10) || SIZES.def));
@@ -1241,27 +1629,84 @@
   $('bigger').onclick = () => setSize(fontSize + 1);
   setSize(fontSize);
 
-  // Real full screen where the page may have it (the app's frame allows it);
-  // otherwise the same layout inside the window.
+  // How wide the text may get. Always centred with even margins; Wide by
+  // default, which on most windows simply fills the page between them. Only a
+  // choice you make is kept (under a new key: an earlier build saved "Full"
+  // for everyone without being asked).
+  const WIDTHS = [['Narrow', '40rem'], ['Medium', '52rem'], ['Wide', '64rem'], ['Full', '9999px']];
+  const savedWidth = WIDTHS.findIndex(([name]) => name === store.get('pad.pageWidth'));
+  let widthIx = savedWidth >= 0 ? savedWidth : 2;
+  $('widthSeg').innerHTML = WIDTHS.map(([name], i) => '<button type="button" data-w="' + i + '">' + name + '</button>').join('');
+  function setWidth(i) {
+    widthIx = Math.min(WIDTHS.length - 1, Math.max(0, i));
+    document.documentElement.style.setProperty('--col', WIDTHS[widthIx][1]);
+    $('widthSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.w === widthIx)));
+    relayout();
+  }
+  $('widthSeg').onclick = (e) => {
+    const b = e.target.closest('button[data-w]'); if (!b) return;
+    setWidth(+b.dataset.w);
+    store.set('pad.pageWidth', WIDTHS[widthIx][0]);
+  };
+  setWidth(widthIx);
+
+  // The Aa panel: opens under its button, closes on a click elsewhere or Esc.
+  function setPop(open) {
+    $('aaPop').hidden = !open;
+    $('aaBtn').setAttribute('aria-expanded', String(open));
+    $('aaBtn').setAttribute('aria-pressed', String(open));
+  }
+  $('aaBtn').onclick = () => setPop($('aaPop').hidden);
+  document.addEventListener('mousedown', (e) => { if (!$('aaPop').hidden && !e.target.closest('.popwrap')) setPop(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('aaPop').hidden) { e.preventDefault(); setPop(false); $('aaBtn').focus(); }
+  });
+
+  // Full screen is the layout inside the window first, at once; the real
+  // full screen is asked for as well, where the page may have it (the app's
+  // frame allows it), but never waited on — so it cannot hang, and the
+  // button, ⌃⌘F and Esc always bring you out again.
   function inFs() { return document.body.classList.contains('fs'); }
   function paintFs(on) {
     document.body.classList.toggle('fs', on);
     $('fsBtn').setAttribute('aria-pressed', String(on));
     $('fsBtn').title = (on ? 'Leave full screen' : 'Full screen') + ' (⌃⌘F)';
-    if (editor) editor.layout();
+    $('fsBtn').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    $('fsLabel').textContent = on ? 'Exit full screen' : 'Full screen';
+    relayout();
   }
-  async function toggleFs() {
-    const want = !inFs();
+  const quietly = (p) => { if (p && p.catch) p.catch(() => {}); };
+  function setFs(want) {
+    if (want) setSide(false);
     const el = document.documentElement;
+    // Asked for, not awaited; the layout follows straight away either way,
+    // even when asking throws.
     try {
-      if (want && el.requestFullscreen && document.fullscreenEnabled) await el.requestFullscreen();
-      else if (!want && document.fullscreenElement) await document.exitFullscreen();
-      else paintFs(want);
+      if (want && !document.fullscreenElement && el.requestFullscreen && document.fullscreenEnabled) quietly(el.requestFullscreen());
+      else if (!want && document.fullscreenElement) quietly(document.exitFullscreen());
+      paintFs(want);
     } catch { paintFs(want); }
     if (editor) editor.focus();
   }
-  document.addEventListener('fullscreenchange', () => paintFs(!!document.fullscreenElement));
+  const toggleFs = () => setFs(!inFs());
+  document.addEventListener('fullscreenchange', () => {
+    // Real full screen arrived after you had already left: leave it too.
+    if (document.fullscreenElement) { if (!inFs()) quietly(document.exitFullscreen()); }
+    // Left by the system's own way out (its Esc, the green button): so is ours.
+    else if (inFs()) paintFs(false);
+  });
   $('fsBtn').onclick = toggleFs;
+  // Esc leaves full screen from anywhere — first, before the editor sees it
+  // — unless it has something nearer to close: a menu, the Aa panel, the
+  // find bar, or a field of its own (the title, a comment being written),
+  // where it means "never mind".
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !inFs() || !menu.hidden || !$('aaPop').hidden) return;
+    const t = e.target, inEditor = t.closest && t.closest('.monaco-editor');
+    if (!inEditor && t.closest && t.closest('input, textarea, select')) return;
+    if (document.querySelector('.monaco-editor .find-widget.visible')) return;
+    setFs(false);
+  }, true);
 
   // Shortcuts that work wherever focus is on the page. Inside the editor
   // Monaco has them too (below), so they win over its own bindings.
@@ -1272,7 +1717,6 @@
     const k = e.key.toLowerCase();
     if (e.metaKey && !e.ctrlKey && k === '\\') { e.preventDefault(); toggleSide(); }
     else if (e.metaKey && e.ctrlKey && k === 'f') { e.preventDefault(); toggleFs(); }
-    else if (e.key === 'Escape' && inFs() && !document.fullscreenElement && menu.hidden) { paintFs(false); }
   });
 
   // ----------------------------------------------------------- status bar
@@ -1290,11 +1734,36 @@
     $('sbPos').textContent = 'Ln ' + p.lineNumber + ', Col ' + p.column + picked;
   }
 
+  // The editor is laid out by hand rather than by Monaco's automaticLayout:
+  // only when it has a size. While the Doc page is hidden (back on Today)
+  // its box is 0 × 0, and laying the editor out at that size is what made
+  // Monaco throw. A ResizeObserver (set up with the editor) calls this, so
+  // being shown again lays it out too.
+  function relayout() {
+    if (!editor) return;
+    const wasHidden = wrapSimple;
+    if (fitWrap()) { editor.layout(); if (wasHidden) reloadIfChanged(); }
+  }
+  // Wrapping is measured by the browser (wrappingStrategy 'advanced'), and
+  // that needs the page on screen: new text arriving while the Doc page is
+  // hidden (a change made elsewhere) made Monaco throw the same error. So
+  // while hidden it wraps the simple way, and the real way again once shown.
+  // Returns whether the editor is on screen.
+  let wrapSimple = false;
+  function fitWrap() {
+    const el = $('editor'), shown = el.clientWidth > 0 && el.clientHeight > 0;
+    if (editor && wrapSimple === shown) {
+      wrapSimple = !shown;
+      editor.updateOptions({ wrappingStrategy: shown ? 'advanced' : 'simple' });
+    }
+    return shown;
+  }
+
   // In prose the column is narrower than the window: scrolling or clicking
   // in the margins either side still reaches the text.
   const wrapEl = $('editwrap');
   wrapEl.addEventListener('wheel', (e) => {
-    if (!editor || e.target !== wrapEl) return;
+    if (!editor || (e.target !== wrapEl && !e.target.closest('.vbar'))) return;
     editor.setScrollTop(editor.getScrollTop() + e.deltaY);
   }, { passive: true });
   wrapEl.addEventListener('mousedown', (e) => {
@@ -1303,23 +1772,795 @@
     editor.focus();
   });
 
-  // Coming back to the tab: pick up edits made in the app meanwhile, unless
-  // there are unsaved ones here (the conflict banner handles that case).
-  document.addEventListener('visibilitychange', async () => {
-    if (document.hidden || !doc || dirty) return;
-    const r = await api('GET', '/api/documents/' + doc.id);
-    if (r.code !== 200 || r.body.document.version === doc.version) return;
-    const pos = editor.getPosition();
-    doc = r.body.document;
-    applying = true; editor.setValue(doc.content || ''); applying = false;
-    if (pos) editor.setPosition(pos);
-    paintTitle(); paintCounts(); loadList();
+  // ---------------------------------------------- highlights and comments
+  // Both live beside the text, never in it: each is a span of the note,
+  // saved with the doc as where it starts and ends plus the words it covers,
+  // and Monaco's tracked decorations keep it on those words while you type
+  // around them. The note itself is only ever the words you wrote.
+  let highlights = [];           // { id, start, end, quote, kind: 'hl' | 'strike' }, with live offsets
+  const hlDeco = new Map();      // highlight id → decoration id
+  let comments = [];             // this doc's, with live offsets
+  const cmDeco = new Map();      // comment id → decoration id
+  let cmOn = null;               // the comment the caret is in
+  let cmEditing = null;          // the card being written in
+  let cmSaveTimer = null;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // One undo history for everything you do to a note. Text edits are
+  // Monaco's; highlights, strikes and comments are not edits to the text, so
+  // each change to them is kept here with the text's version at the time.
+  // ⌘Z undoes a mark change when nothing has been typed since it, and the
+  // text otherwise — so the two interleave in the order you made them.
+  const markUndo = [], markRedo = [];
+  function marksState(skipId) {
+    syncHighlights(); syncOffsets();
+    return {
+      hl: highlights.map((h) => Object.assign({}, h)),
+      cm: comments.filter((c) => c.body && c.id !== skipId).map((c) => Object.assign({}, c)),
+    };
+  }
+  function restoreMarks(st) {
+    cmEditing = null;
+    highlights = st.hl.map((h) => Object.assign({}, h));
+    paintHighlights(false);
+    comments = st.cm.map((c) => Object.assign({}, c));
+    paintAnchors(false); renderRail(); saveMarks();
+  }
+  function pushMarkUndo(skipId) {
+    if (!editor) return;
+    markUndo.push({ state: marksState(skipId), ver: editor.getModel().getAlternativeVersionId() });
+    if (markUndo.length > 200) markUndo.shift();
+    markRedo.length = 0;
+  }
+  // Deleting (or cutting) marked words takes their marks with them: a
+  // highlight with no words left goes, a comment says its words were
+  // deleted. ⌘Z brings the words back and their marks with them, in the one
+  // step. After every change the marks are noted as they stand (marksSnap);
+  // when a change cuts into any of them, how they stood just before it is
+  // kept under the text's version from before that change (marksAt). An
+  // undo — or a redo — that lands on such a version puts them back as they
+  // were, and ⇧⌘Z deletes them again, the same way they went the first time.
+  let marksSnap = null;          // { ver, st }: the marks as they stand now
+  const marksAt = new Map();     // text version → the marks just before an edit cut into them
+  function snapMarks(markChange) {
+    if (!editor) return;
+    const ver = editor.getModel().getAlternativeVersionId();
+    // The marks changed by hand at this version: what was kept for it is out of date.
+    if (markChange) marksAt.delete(ver);
+    marksSnap = { ver, st: marksState() };
+  }
+  // Did the change just made shorten or empty any mark?
+  function marksCut() {
+    if (!marksSnap) return false;
+    const model = editor.getModel();
+    const len = (deco) => {
+      const r = deco && model.getDecorationRange(deco);
+      return r ? model.getOffsetAt(r.getEndPosition()) - model.getOffsetAt(r.getStartPosition()) : -1;
+    };
+    const cut = (m, deco) => { const n = len(deco); return n >= 0 && n < m.end - m.start; };
+    return marksSnap.st.hl.some((h) => cut(h, hlDeco.get(h.id)))
+      || marksSnap.st.cm.some((c) => !c.gone && !c.done && cut(c, cmDeco.get(c.id)));
+  }
+  function noteTextChange(e) {
+    if (marksSnap && marksCut()) {
+      marksAt.set(marksSnap.ver, marksSnap.st);
+      if (marksAt.size > 200) marksAt.delete(marksAt.keys().next().value);
+    }
+    // Typing starts a new branch of history: a mark change undone before it
+    // cannot be redone after it, just as Monaco drops its own redo. (Undo
+    // and redo themselves keep it, and the put-back above does not use it.)
+    if (!e.isUndoing && !e.isRedoing) markRedo.length = 0;
+    const gone = comments.filter((c) => c.gone).length;
+    snapMarks(false);
+    // A comment whose words were just deleted says so at once, and its card
+    // moves up to the top of the column.
+    if (comments.filter((c) => c.gone).length !== gone && !cmEditing) { paintAnchors(false); renderRail(); }
+  }
+  function putMarksBack() {
+    const st = marksAt.get(editor.getModel().getAlternativeVersionId());
+    if (st) restoreMarks(st);
+  }
+  function resetMarkHistory() { markUndo.length = 0; markRedo.length = 0; marksAt.clear(); snapMarks(false); }
+  function smartUndo() {
+    if (!editor) return;
+    const v = editor.getModel().getAlternativeVersionId(), top = markUndo[markUndo.length - 1];
+    if (top && top.ver === v) {
+      markUndo.pop();
+      markRedo.push({ state: marksState(), ver: v });
+      restoreMarks(top.state);
+    } else { editor.trigger('keyboard', 'undo', null); putMarksBack(); }
+    editor.focus();
+  }
+  function smartRedo() {
+    if (!editor) return;
+    const v = editor.getModel().getAlternativeVersionId(), top = markRedo[markRedo.length - 1];
+    if (top && top.ver === v) {
+      markRedo.pop();
+      markUndo.push({ state: marksState(), ver: v });
+      restoreMarks(top.state);
+    } else { editor.trigger('keyboard', 'redo', null); putMarksBack(); }
+    editor.focus();
+  }
+  // Undo / Redo from the app menu, passed in by the app (see index.html): the
+  // editor's history if you are in the note, the field's own if you are in
+  // one (the title, a comment being written, the search).
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'tn:edit') return;
+    const redo = e.data.action === 'redo';
+    const a = document.activeElement;
+    if (editor && editor.hasTextFocus()) return redo ? smartRedo() : smartUndo();
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return document.execCommand(redo ? 'redo' : 'undo');
+    if (editor) return redo ? smartRedo() : smartUndo();
   });
-  // Closing the tab mid-debounce should not lose the last few keystrokes.
+
+  function rangeOf(a, b) {
+    const m = editor.getModel(), s = m.getPositionAt(a), e = m.getPositionAt(b);
+    return new monaco.Range(s.lineNumber, s.column, e.lineNumber, e.column);
+  }
+  // A selection that starts or ends part-way through a word takes the whole
+  // word, and leaves out the spaces and line breaks at its ends.
+  function wordSpan(sel) {
+    const model = editor.getModel();
+    let s = sel.getStartPosition(), e = sel.getEndPosition();
+    const ws = model.getWordAtPosition(s);
+    if (ws && ws.startColumn < s.column && s.column < ws.endColumn) s = new monaco.Position(s.lineNumber, ws.startColumn);
+    const we = model.getWordAtPosition(e);
+    if (we && we.startColumn < e.column && e.column < we.endColumn) e = new monaco.Position(e.lineNumber, we.endColumn);
+    const text = model.getValue();
+    let a = model.getOffsetAt(s), b = model.getOffsetAt(e);
+    while (a < b && /\s/.test(text[a])) a++;
+    while (b > a && /\s/.test(text[b - 1])) b--;
+    return [a, b];
+  }
+  // Where the same words are, nearest to where they were; -1 if they are gone.
+  function refind(text, quote, near) {
+    let best = -1;
+    for (let i = quote ? text.indexOf(quote) : -1; i >= 0; i = text.indexOf(quote, i + 1)) {
+      if (best < 0 || Math.abs(i - near) < Math.abs(best - near)) best = i;
+    }
+    return best;
+  }
+
+  function syncHighlights() {
+    if (!editor) return;
+    const model = editor.getModel();
+    highlights = highlights.filter((h) => {
+      const id = hlDeco.get(h.id);
+      const r = id && model.getDecorationRange(id);
+      if (!r) return true;
+      h.start = model.getOffsetAt(r.getStartPosition());
+      h.end = model.getOffsetAt(r.getEndPosition());
+      if (h.end <= h.start) return false;          // its words were deleted
+      h.quote = model.getValueInRange(r).slice(0, 1000);
+      return true;
+    });
+  }
+  // Monaco can report things (the caret's move, above all) from inside a
+  // change to the decorations — deleting the words a comment was on does —
+  // and changing them again from in there would mix up which decoration is
+  // which (and leave some behind). So a repaint asked for meanwhile waits
+  // until the change under way is done.
+  let decorating = 0;
+  const repaints = new Set();
+  function decorate(fn) {
+    decorating++;
+    try { return fn(); } finally {
+      if (--decorating === 0 && repaints.size) {
+        const later = [...repaints]; repaints.clear();
+        later.forEach((f) => f());
+      }
+    }
+  }
+  function paintHighlights(sync) {
+    if (!editor) return;
+    if (decorating) { repaints.add(paintHighlights); return; }
+    decorate(() => {
+      if (sync !== false) syncHighlights();
+      const ids = editor.getModel().deltaDecorations([...hlDeco.values()], highlights.map((h) => ({
+        range: rangeOf(h.start, h.end),
+        options: { inlineClassName: h.kind === 'strike' ? 'strike' : 'hl', stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges },
+      })));
+      hlDeco.clear();
+      highlights.forEach((h, i) => hlDeco.set(h.id, ids[i]));
+    });
+  }
+  function placeHighlights(list) {
+    const text = editor.getValue();
+    decorate(() => editor.getModel().deltaDecorations([...hlDeco.values()], []));
+    hlDeco.clear();
+    highlights = [];
+    (list || []).forEach((h0) => {
+      const h = { id: h0.id || newId(), start: h0.start, end: h0.end, quote: h0.quote || '', kind: h0.kind === 'strike' ? 'strike' : 'hl' };
+      if (!(h.quote && onQuote(text, h))) {
+        const at = refind(text, h.quote, h.start);
+        if (at < 0) return;                        // its words are gone
+        h.end = Math.min(text.length, at + spanOf(h)); h.start = at;
+      }
+      highlights.push(h);
+    });
+    paintHighlights(false);
+  }
+  // A quote keeps only the first 1000 characters of the words, so that is
+  // all that is compared; and a mark found again by its quote keeps its own
+  // length, so a long one does not shrink to those 1000.
+  const onQuote = (text, m) => text.slice(m.start, m.end).slice(0, 1000) === m.quote;
+  const spanOf = (m) => (m.end > m.start ? m.end - m.start : (m.quote || '').length);
+  function highlightsForSave() {
+    syncHighlights();
+    return highlights.map(({ id, start, end, quote, kind }) => ({ id, start, end, quote, kind: kind || 'hl' }));
+  }
+
+  // Selected words get the mark (a highlight, or a line through them);
+  // selected words that already have it, lose it. With nothing selected, the
+  // mark under the caret comes off. Other kinds of mark are left alone.
+  const MARK_WORD = { hl: 'highlight', strike: 'strike through' };
+  async function toggleMark(kind) {
+    if (!editor) return;
+    const sel = editor.getSelection();
+    const mine = (h) => (h.kind || 'hl') === kind;
+    if (sel.isEmpty() && !highlights.some(mine)) { toast('Select some words to ' + MARK_WORD[kind]); editor.focus(); return; }
+    if (!doc) { clearTimeout(timer); await save(); if (!doc) return; }
+    syncHighlights();
+    const model = editor.getModel();
+    if (sel.isEmpty()) {
+      const at = model.getOffsetAt(sel.getPosition());
+      const hit = highlights.filter((h) => mine(h) && h.start <= at && at <= h.end);
+      if (!hit.length) { toast('Select some words to ' + MARK_WORD[kind]); editor.focus(); return; }
+      pushMarkUndo();
+      highlights = highlights.filter((h) => !hit.includes(h));
+    } else {
+      const [a, b] = wordSpan(sel);
+      if (b <= a) { editor.focus(); return; }
+      pushMarkUndo();
+      const touching = highlights.filter((h) => mine(h) && h.start < b && a < h.end).sort((x, y) => x.start - y.start);
+      let reach = a;
+      for (const h of touching) { if (h.start > reach) break; reach = Math.max(reach, h.end); }
+      if (reach >= b) {
+        // Already highlighted: take it off these words, keep it on the rest.
+        const keep = [];
+        touching.forEach((h) => {
+          if (h.start < a) keep.push({ id: newId(), start: h.start, end: a, kind });
+          if (b < h.end) keep.push({ id: newId(), start: b, end: h.end, kind });
+        });
+        highlights = highlights.filter((h) => !touching.includes(h)).concat(keep);
+      } else {
+        // One highlight over these words, joined with any it touches.
+        const from = Math.min(a, ...touching.map((h) => h.start)), to = Math.max(b, ...touching.map((h) => h.end));
+        highlights = highlights.filter((h) => !touching.includes(h)).concat([{ id: newId(), start: from, end: to, kind }]);
+      }
+      // Step off the selection, so what you see is the highlight.
+      editor.setPosition(model.getPositionAt(b));
+    }
+    const text = editor.getValue();
+    highlights.forEach((h) => { h.quote = text.slice(h.start, h.end).slice(0, 1000); });
+    paintHighlights(false);
+    saveMarks();
+    editor.focus();
+  }
+  const toggleHighlight = () => toggleMark('hl');
+  const toggleStrike = () => toggleMark('strike');
+
+  // Notes written before: ==highlights== and ~~strikes~~ as marks in the
+  // text. The marks come out and the highlight (or strike) stays, beside the
+  // text like the rest. Only real marks: a pair glued to another = or ~, or
+  // to a letter, is something else — a heading's ===== underline, A==>B,
+  // a==b — and code, fenced or `inline`, is never touched. Highlights and
+  // comments already on the note move with their words, but only those still
+  // on the words they quote; the rest are left as they are, to be found
+  // again by their words when the note opens. Returns the note as it was —
+  // text, highlights and comments — if anything changed, so that it can be
+  // put back; null if nothing did.
+  const MARK_RES = [
+    [/(?<![=\w])==(?=[^\s=])([^=\n]*?[^\s=])==(?![=\w])/g, 'hl'],
+    [/(?<![~\w])~~(?=[^\s~])([^~\n]*?[^\s~])~~(?![~\w])/g, 'strike'],
+  ];
+  // Where a note is code: from a ``` or ~~~ fence to the fence that closes
+  // it (or to the end), and `spans` within a paragraph. As [start, end) pairs.
+  function codeSpans(text) {
+    const spans = [];
+    let at = 0, fence = null, from = 0;
+    for (const line of text.split('\n')) {
+      const end = at + line.length, m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+      if (fence) {
+        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !line.slice(m[0].length).trim()) { spans.push([from, end]); fence = null; }
+      } else if (m) { fence = m[1]; from = at; }
+      at = end + 1;
+    }
+    if (fence) spans.push([from, text.length]);
+    // Inline code: a run of backticks up to the next run as long, within
+    // the paragraph. Blocks already found read as blank lines here.
+    const flat = blank(text, spans), runs = [];
+    for (const r of flat.matchAll(/`+/g)) runs.push([r.index, r[0].length]);
+    for (let i = 0; i < runs.length; i++) {
+      for (let j = i + 1; j < runs.length; j++) {
+        if (/\n[ \t]*\n/.test(flat.slice(runs[i][0], runs[j][0]))) break;
+        if (runs[j][1] === runs[i][1]) { spans.push([runs[i][0], runs[j][0] + runs[j][1]]); i = j; break; }
+      }
+    }
+    return spans;
+  }
+  // The text with those parts turned into line breaks: the same length, so
+  // every offset still holds, and no mark can be found in them or across them.
+  const blank = (text, spans) => {
+    let out = '', last = 0;
+    spans.slice().sort((a, b) => a[0] - b[0]).forEach(([s, e]) => {
+      if (e <= last) return;
+      s = Math.max(s, last);
+      out += text.slice(last, s) + '\n'.repeat(e - s); last = e;
+    });
+    return out + text.slice(last);
+  };
+  function tidyFences(d) {
+    if (!d || typeof d.content !== 'string' || !PROSE.has(d.language || 'markdown')) return null;
+    const text = d.content;
+    if (!text.includes('==') && !text.includes('~~')) return null;
+    const flat = blank(text, codeSpans(text)), found = [];
+    MARK_RES.forEach(([re, kind]) => {
+      for (const m of flat.matchAll(re)) found.push({ start: m.index, end: m.index + m[0].length, kind });
+    });
+    if (!found.length) return null;
+    const copy = (list) => (list || []).map((x) => Object.assign({}, x));
+    const before = { content: text, highlights: copy(d.highlights), comments: copy(d.comments) };
+    const fences = [];
+    found.forEach((f) => fences.push([f.start, f.start + 2], [f.end - 2, f.end]));
+    fences.sort((a, b) => a[0] - b[0]);
+    // Where an offset in the old text lands once the marks are gone.
+    const map = (o) => { let cut = 0; for (const [s, e] of fences) { if (e <= o) cut += 2; else if (s < o) cut += o - s; } return o - cut; };
+    let out = '', last = 0;
+    for (const [s, e] of fences) { out += text.slice(last, s); last = e; }
+    out += text.slice(last);
+    d.content = out;
+    // Moved only if still on the words it quotes.
+    const move = (m) => {
+      if (!(m.quote && m.end > m.start && onQuote(text, m))) return Object.assign({}, m);
+      const n = Object.assign({}, m, { start: map(m.start), end: map(m.end) });
+      if (n.end > n.start) n.quote = out.slice(n.start, n.end).slice(0, 1000);
+      return n;
+    };
+    const kept = (d.highlights || []).map(move).filter((h) => h.end > h.start);
+    // A mark that began or ended part-way through a word takes the whole word.
+    const inWord = (i) => i > 0 && i < out.length && /\w/.test(out[i - 1]) && /\w/.test(out[i]);
+    const made = found.map((f) => {
+      const h = { id: newId(), start: map(f.start + 2), end: map(f.end - 2), kind: f.kind };
+      while (inWord(h.start)) h.start--;
+      while (inWord(h.end)) h.end++;
+      h.quote = out.slice(h.start, h.end).slice(0, 1000);
+      return h;
+    }).filter((h) => h.end > h.start
+      && !kept.some((k) => (k.kind || 'hl') === h.kind && k.start === h.start && k.end === h.end));
+    d.highlights = kept.concat(made);
+    d.comments = (d.comments || []).map(move);
+    return before;
+  }
+
+  // Where each comment is now, read back off its decoration.
+  function syncOffsets() {
+    if (!editor) return;
+    const model = editor.getModel();
+    comments.forEach((c) => {
+      const id = cmDeco.get(c.id);
+      const r = id && model.getDecorationRange(id);
+      if (!r) return;
+      c.start = model.getOffsetAt(r.getStartPosition());
+      c.end = model.getOffsetAt(r.getEndPosition());
+      if (c.end > c.start) { c.quote = model.getValueInRange(r).slice(0, 1000); c.gone = false; }
+      else c.gone = true;       // the words it was on were deleted
+    });
+  }
+  function paintAnchors(sync) {
+    if (!editor) return;
+    if (decorating) { repaints.add(paintAnchors); return; }
+    decorate(() => {
+      if (sync !== false) syncOffsets();
+      const model = editor.getModel();
+      // Done comments are tracked too, unpainted, so their words follow
+      // edits like any other's: reopened later, they are still on them.
+      const live = comments.filter((c) => !c.gone && c.end > c.start);
+      const ids = model.deltaDecorations([...cmDeco.values()], live.map((c) => ({
+        range: rangeOf(c.start, c.end),
+        options: {
+          inlineClassName: c.done ? undefined : 'cm-anchor' + (c.id === cmOn ? ' on' : ''),
+          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+        },
+      })));
+      cmDeco.clear();
+      live.forEach((c, i) => cmDeco.set(c.id, ids[i]));
+    });
+  }
+  // A doc just opened: put each comment back on its words. If an edit made
+  // elsewhere moved them, the nearest place the same words appear will do;
+  // if they are gone, the card stays and says so.
+  function placeComments(list) {
+    // A comment's Undo belongs to the note it was on.
+    if (toastUndo && toastUndo.marks) hideToast();
+    const text = editor.getValue();
+    decorate(() => editor.getModel().deltaDecorations([...cmDeco.values()], []));
+    cmDeco.clear();
+    cmOn = null; cmEditing = null;
+    comments = (list || []).map((c) => Object.assign({}, c, { gone: false }));
+    comments.forEach((c) => {
+      if (c.quote && onQuote(text, c)) return;
+      const best = refind(text, c.quote, c.start);
+      if (best >= 0) { c.end = Math.min(text.length, best + spanOf(c)); c.start = best; }
+      else { c.gone = true; c.start = c.end = Math.min(c.start, text.length); }
+    });
+    paintAnchors(false);
+    const open = comments.some((c) => !c.done);
+    setRail(open && store.get('pad.rail') !== '0', true);
+    renderRail();
+  }
+  function commentsForSave() {
+    syncOffsets();
+    return comments.filter((c) => c.body && c.body.trim())
+      .map(({ id, body, quote, start, end, at, done }) => ({ id, body, quote, start, end, at, done: !!done }));
+  }
+  // Comments and highlights are saved together, on their own: neither is an
+  // edit to the text, so neither needs the text to be saved with it.
+  // Every change to the marks comes through here, so this is also where the
+  // undo history notes how they stand now.
+  let marksDirty = false;
+  function saveMarks() {
+    snapMarks(true);
+    // The tidy's Undo would throw this change away with it: no longer offered.
+    if (toastUndo && toastUndo.tidy) hideToast();
+    marksDirty = true;
+    clearTimeout(cmSaveTimer);
+    cmSaveTimer = setTimeout(flushMarks, 250);
+  }
+  // Now rather than in a moment: before going to another doc, too.
+  async function flushMarks() {
+    clearTimeout(cmSaveTimer); cmSaveTimer = null;
+    if (!marksDirty || !doc) { marksDirty = false; return; }
+    marksDirty = false;
+    const id = doc.id;
+    let r = { code: 0 };
+    try { r = await api('PUT', '/api/documents/' + id, { comments: commentsForSave(), highlights: highlightsForSave() }); } catch {}
+    if (!doc || doc.id !== id) return;
+    if (r.code !== 200) return status('Not saved', 'bad');
+    // What the server holds now, to tell a change made elsewhere from this one.
+    doc.comments = r.body.document.comments; doc.highlights = r.body.document.highlights;
+    if (!dirty) status('Saved on this Mac');
+  }
+  const saveComments = saveMarks;
+
+  function setRail(show, quiet) {
+    $('rail').hidden = !show;
+    $('cmBtn').setAttribute('aria-pressed', String(show));
+    if (!quiet) store.set('pad.rail', show ? '1' : '0');
+    relayout();
+    layoutCards();
+  }
+
+  // Each card level with its words. The one you are on sits exactly there;
+  // the others make room above and below it. Runs on every scroll, so it only
+  // moves the cards, it never rebuilds them. Every card beside the text on
+  // screen stays in sight: those whose words were deleted wait at the top of
+  // the column; the Done section has its own room below the cards (see
+  // .cm-live), so it never covers one; and when the cards beside the last
+  // lines on screen would run off the bottom, they close up upwards until
+  // they all fit, the one you are on staying level with its words for as
+  // long as there is room. If even that is not enough, all but that one fold
+  // to their first lines (.tight).
+  let cardsRaf = 0;
+  function layoutCards() {
+    cancelAnimationFrame(cardsRaf);
+    cardsRaf = requestAnimationFrame(() => {
+      if (!editor || $('rail').hidden) return;
+      const list = $('railList'), box = $('railLive');
+      // Not while the page is hidden (back on Today): there is nothing to
+      // measure, and the cards keep their places until it is shown again.
+      if (!box || !box.clientHeight) return;
+      // Nothing scrolls the column itself (the browser would, to show
+      // something in it): every card would then sit off by that much.
+      list.scrollTop = 0; box.scrollTop = 0;
+      const cards = [...box.querySelectorAll(':scope > .cm-card')];
+      if (!cards.length) return;
+      const off = $('editor').getBoundingClientRect().top - box.getBoundingClientRect().top;
+      const view = off + editor.getLayoutInfo().height;     // where the text on screen ends
+      const floor = box.clientHeight - 12;
+      const model = editor.getModel(), st = editor.getScrollTop(), focus = cmEditing || cmOn;
+      const ys = cards.map((el) => {
+        const c = byId(el.dataset.cid);
+        if (!c || c.gone) return null;
+        const id = cmDeco.get(c.id), r = id && model.getDecorationRange(id);
+        const p = r ? r.getStartPosition() : model.getPositionAt(c.start);
+        return off + editor.getTopForPosition(p.lineNumber, p.column) - st;
+      });
+      const measure = () => cards.map((el, n) => ({ el, y: ys[n], h: el.offsetHeight, on: el.dataset.cid === focus }));
+      cards.forEach((el) => el.classList.remove('tight'));
+      let items = measure();
+      if (!stackCards(items, off, view, floor)) {
+        cards.forEach((el) => el.classList.toggle('tight', el.dataset.cid !== focus));
+        items = measure();
+        stackCards(items, off, view, floor);
+      }
+      items.forEach((i) => { i.el.style.top = Math.round(i.top) + 'px'; });
+    });
+  }
+  // Where each card goes (i.top), in the column's own coordinates. items:
+  // { y: where its words are, or null when they were deleted; h; on: the
+  // one you are on }. The text on screen runs from off to view; no card
+  // reaches below floor if it can help it. Says whether all the cards beside
+  // the text on screen fit.
+  function stackCards(items, off, view, floor) {
+    const gap = 8, edge = 12;
+    // At the top: the cards whose words are gone, one under another.
+    let roof = 0;
+    items.filter((i) => i.y === null).forEach((i) => { i.top = roof || edge; roof = i.top + i.h + gap; });
+    const placed = items.filter((i) => i.y !== null).sort((p, q) => p.y - q.y);
+    if (!placed.length) return roof <= floor + gap;
+    const shown = (i) => i.y >= off - 4 && i.y < view - 4;     // its words are on screen
+    // Level with its words, and below the cards at the top if there are
+    // any; then a card whose words went up off the screen goes up out of
+    // sight, rather than over them.
+    placed.forEach((i) => { i.want = !roof ? i.y : i.y < off - 4 ? Math.min(i.y, -i.h) : Math.max(i.y, roof); });
+    const down = (from) => {
+      for (let i = from; i < placed.length; i++) placed[i].top = Math.max(placed[i].want, placed[i - 1].top + placed[i - 1].h + gap);
+    };
+    const up = (from) => {
+      for (let i = from - 1; i >= 0; i--) {
+        let t = Math.min(placed[i].top, placed[i + 1].top - placed[i].h - gap);
+        if (roof && t < roof) t = Math.min(t, -placed[i].h);
+        placed[i].top = t;
+      }
+    };
+    // The one you are on (if its words are on screen) where it wants to be,
+    // the others pushed down below it and up above it.
+    const k = placed.findIndex((i) => i.on && shown(i)), s = Math.max(k, 0);
+    placed[s].top = placed[s].want;
+    down(s + 1);
+    for (let i = s - 1; i >= 0; i--) placed[i].top = Math.min(placed[i].want, placed[i + 1].top - placed[i].h - gap);
+    const a = placed.findIndex(shown);
+    if (a < 0) return roof <= floor + gap;
+    let b = a;
+    while (b + 1 < placed.length && shown(placed[b + 1])) b++;
+    // Off the bottom: the cards beside the text on screen close up upwards
+    // until the last of them fits. (Those whose words are further down stay
+    // out of sight below.)
+    if (placed[b].top + placed[b].h > floor) { placed[b].top = floor - placed[b].h; up(b); }
+    // None of them goes above the top, nor over the cards there: if they
+    // cannot all fit, the last ones run off the bottom...
+    for (let i = a, lo = roof; i < placed.length; i++) {
+      if (placed[i].top < lo) placed[i].top = lo;
+      lo = placed[i].top + placed[i].h + gap;
+    }
+    // ...except the one you are on, which stays in full view: the ones
+    // before it make way upwards instead.
+    if (k >= 0 && placed[k].top + placed[k].h > floor) {
+      placed[k].top = Math.max(roof, floor - placed[k].h);
+      up(k);
+      down(k + 1);
+    }
+    return roof + placed.slice(a, b + 1).reduce((n, i) => n + i.h + gap, 0) - gap <= floor;
+  }
+  window.addEventListener('resize', layoutCards);
+  // Opening or closing Done changes the room left for the others.
+  $('railList').addEventListener('toggle', layoutCards, true);
+  // Tabbing onto a card that is out of sight makes the browser scroll the
+  // column to show it, which would leave every card off by that much: put it
+  // straight back (layoutCards resets the scroll and lays the cards out again).
+  $('railList').addEventListener('scroll', (e) => {
+    if (e.target.scrollTop) layoutCards();
+  }, true);
+  $('railClose').onclick = () => setRail(false);
+
+  function ago(t) {
+    const s = Math.round((Date.now() - t) / 1000);
+    if (s < 60) return 'just now';
+    const m = Math.round(s / 60); if (m < 60) return m + 'm ago';
+    const h = Math.round(m / 60); if (h < 24) return h + 'h ago';
+    const d = Math.round(h / 24);
+    return d < 7 ? d + 'd ago' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+  // Words, not glyphs: Done, Edit, Delete, Reopen.
+  const iconBtn = (act, label) => '<button type="button" data-act="' + act + '">' + label + '</button>';
+  function cardHtml(c) {
+    const editing = c.id === cmEditing;
+    return '<div class="cm-card' + (c.id === cmOn ? ' on' : '') + (c.done ? ' done' : '') + '" data-cid="' + esc(c.id) + '">'
+      + '<div class="cm-quote' + (c.gone ? ' gone' : '') + '" title="' + esc(c.quote || '') + '">'
+      + (c.gone ? 'The words it was on were deleted' : esc(c.quote || '')) + '</div>'
+      + (editing
+        ? '<textarea class="cm-edit" placeholder="Add a comment" aria-label="Comment">' + esc(c.body || '') + '</textarea>'
+          + '<div class="cm-hint">Enter to save · Shift+Enter for a new line · Esc to cancel</div>'
+        : '<div class="cm-body">' + esc(c.body) + '</div>'
+          + '<div class="cm-meta"><span>' + ago(c.at) + '</span><span class="grow"></span><span class="acts-r">'
+          + (c.done ? iconBtn('reopen', 'Reopen') : iconBtn('done', 'Done') + iconBtn('edit', 'Edit'))
+          + iconBtn('del', 'Delete') + '</span></div>')
+      + '</div>';
+  }
+  function renderRail() {
+    const open = comments.filter((c) => !c.done && (c.body || c.id === cmEditing)).sort((a, b) => a.start - b.start);
+    const done = comments.filter((c) => c.done && c.body);
+    const n = open.filter((c) => c.body).length;
+    $('railN').textContent = n ? String(n) : '';
+    $('cmCount').textContent = n ? String(n) : '';
+    $('cmCount').hidden = !n;
+    const wasOpen = !!$('railList').querySelector('.cm-donesec[open]');
+    $('railList').innerHTML = '<div class="cm-live" id="railLive">' + (open.length ? open.map(cardHtml).join('')
+      : '<div class="cm-empty">No comments yet. Select some words and press <kbd>⌥⌘M</kbd> to add one.</div>') + '</div>'
+      + (done.length ? '<details class="cm-donesec"' + (wasOpen ? ' open' : '') + '><summary>Done · ' + done.length + '</summary>'
+        + done.map(cardHtml).join('') + '</details>' : '');
+    layoutCards();
+    const ta = $('railList').querySelector('.cm-edit');
+    if (ta) {
+      // Not scrolled into view by the browser: the column is placed by hand.
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+      let settled = false;
+      const finish = (keep) => { if (settled) return; settled = true; keep ? commitComment(cmEditing, ta.value) : cancelComment(cmEditing); };
+      ta.onkeydown = (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      };
+      ta.onblur = () => finish(true);
+    }
+  }
+  const byId = (id) => comments.find((c) => c.id === id);
+  function commitComment(id, text) {
+    const c = byId(id);
+    cmEditing = null;
+    if (!c) return renderRail();
+    const body = String(text || '').trim();
+    // Undo goes back to before this comment (a new one) or this wording.
+    if (body && body !== c.body) pushMarkUndo(c.body ? null : c.id);
+    if (body) { c.body = body; }
+    else if (!c.body) comments = comments.filter((x) => x !== c);    // nothing said: no comment
+    paintAnchors(); renderRail(); saveComments();
+    editor.focus();
+  }
+  function cancelComment(id) {
+    const c = byId(id);
+    cmEditing = null;
+    if (c && !c.body) comments = comments.filter((x) => x !== c);
+    paintAnchors(); renderRail();
+    editor.focus();
+  }
+  const RAIL_HIDDEN = 'Comments hidden — press Comment to show them';
+  async function addComment() {
+    if (!editor) return;
+    const model = editor.getModel(), sel = editor.getSelection();
+    if (sel.isEmpty()) {
+      // Nothing selected: the button shows or hides the comments (it looks
+      // pressed while they show). Hidden, it says so, so they never seem to
+      // have been deleted.
+      const show = $('rail').hidden;
+      setRail(show); renderRail();
+      if (!show) toast(RAIL_HIDDEN);
+      else if (!comments.some((c) => !c.done)) toast('Select some words first, then add a comment (⌥⌘M)');
+      else if (!$('toast').hidden && $('toastText').textContent === RAIL_HIDDEN) hideToast();
+      editor.focus();
+      return;
+    }
+    // A comment needs a doc to belong to.
+    if (!doc) { clearTimeout(timer); await save(); if (!doc) return; }
+    syncOffsets();
+    const [a, b] = wordSpan(sel);
+    if (b <= a) { editor.focus(); return; }
+    const c = { id: newId(), body: '', quote: editor.getValue().slice(a, b).slice(0, 1000), start: a, end: b, at: Date.now(), done: false };
+    editor.setPosition(model.getPositionAt(b));
+    comments.push(c);
+    cmEditing = c.id; cmOn = c.id;
+    paintAnchors(); setRail(true); renderRail();
+  }
+  // Clicking a card takes you to its words.
+  function goToComment(id) {
+    const c = byId(id);
+    if (!c) return;
+    syncOffsets();
+    cmOn = id;
+    paintAnchors(false); renderRail();
+    if (!c.gone && !c.done) {
+      const r = rangeOf(c.start, c.end);
+      editor.setSelection(r);
+      editor.revealRangeInCenterIfOutsideViewport(r);
+    }
+    editor.focus();
+  }
+  $('railList').addEventListener('click', (e) => {
+    const card = e.target.closest('.cm-card'); if (!card) return;
+    const id = card.dataset.cid, c = byId(id);
+    const act = e.target.closest('button[data-act]');
+    if (!act) { if (!e.target.closest('.cm-edit')) goToComment(id); return; }
+    if (!c) return;
+    const what = act.dataset.act;
+    if (what === 'edit') { cmEditing = id; renderRail(); return; }
+    if (what === 'done' || what === 'reopen') {
+      pushMarkUndo();
+      syncOffsets();
+      c.done = what === 'done';
+      if (cmOn === id) cmOn = null;
+      paintAnchors(false); renderRail(); saveComments();
+      if (c.done) {
+        const u = () => { c.done = false; paintAnchors(); renderRail(); saveComments(); };
+        u.marks = true;
+        toast('Marked done', u);
+      }
+      return;
+    }
+    if (what === 'del') {
+      pushMarkUndo();
+      syncOffsets();
+      const at = comments.indexOf(c);
+      comments = comments.filter((x) => x !== c);
+      if (cmOn === id) cmOn = null;
+      paintAnchors(false); renderRail(); saveComments();
+      // Its words are no longer tracked once it is deleted, so this Undo is
+      // only offered until the text changes (or another note opens); ⌘Z
+      // still brings it back after that, checked against the text.
+      const u = () => { comments.splice(Math.min(at, comments.length), 0, c); paintAnchors(false); renderRail(); saveComments(); };
+      u.marks = true;
+      toast('Comment deleted', u);
+    }
+  });
+  $('hlBtn').onclick = toggleHighlight;
+  $('stBtn').onclick = toggleStrike;
+  // The mark shortcuts again, matched on the key itself: Monaco matches on
+  // the key's code, which some keyboards and tools leave out. Only when the
+  // editor has not already taken the key, so it never toggles twice.
+  // ⌘\ for the notes drawer the same way.
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || !e.metaKey || e.altKey || e.ctrlKey) return;
+    if (!e.target.closest || !e.target.closest('.monaco-editor')) return;
+    const k = (e.key || '').toLowerCase();
+    if (!e.shiftKey) { if (k === '\\') { e.preventDefault(); toggleSide(); } return; }
+    if (k === 'x') { e.preventDefault(); toggleStrike(); }
+    else if (k === 'h') { e.preventDefault(); toggleHighlight(); }
+  });
+  $('cmBtn').onclick = addComment;
+
+  // Changed elsewhere — in the app, by Claude, on the other Mac — while it is
+  // open here: picked up on coming back to the tab, and every few seconds
+  // while you look at it, keeping the caret where it was. Not while there is
+  // anything here still to save (the conflict banner handles that case), or
+  // a comment half written.
+  const busy = () => !doc || !editor || dirty || saving || marksDirty || !!cmEditing || writing > 0;
+  // The marks as saved, in an order and form that compares.
+  const marksKey = (d) => JSON.stringify([
+    (d.highlights || []).map(({ id, start, end, quote, kind }) => [id, start, end, quote, kind || 'hl']).sort(),
+    (d.comments || []).map(({ id, body, quote, start, end, at, done }) => [id, body, quote, start, end, at, !!done]).sort(),
+  ]);
+  async function reloadIfChanged() {
+    if (document.hidden || busy()) return;
+    const id = doc.id, seq = openSeq, w = written;
+    let r;
+    try { r = await api('GET', '/api/documents/' + encodeURIComponent(id)); } catch { return; }
+    // Anything saved meanwhile, and this look may be from before it.
+    if (seq !== openSeq || busy() || doc.id !== id || written !== w) return;
+    if (r.code !== 200) return;
+    const d = r.body.document;
+    if (d.version === doc.version) {
+      // The same words, but their highlights or comments may have been
+      // changed elsewhere (that does not move the version): those go on
+      // without touching the text, so the caret, the scroll and ⌘Z for the
+      // text stay as they are.
+      if (marksKey(d) === marksKey(doc)) return;
+      doc.highlights = d.highlights; doc.comments = d.comments;
+      placeHighlights(d.highlights); placeComments(d.comments); snapMarks(false);
+      return;
+    }
+    doc = d;
+    showDoc(true);
+    loadList();
+  }
+  document.addEventListener('visibilitychange', reloadIfChanged);
+  setInterval(reloadIfChanged, 5000);
+  // Closing the tab mid-debounce should not lose the last few keystrokes:
+  // the text in one request, and the marks in a second. A request sent as the
+  // page goes may only be so big (64 KB, all of them together), so the marks
+  // go only when they are small, and never at the cost of the text.
   window.addEventListener('beforeunload', () => {
-    if (!dirty || !doc || !editor) return;
-    const body = JSON.stringify({ content: editor.getValue(), baseVersion: doc.version });
-    try { fetch('/api/documents/' + doc.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }); } catch {}
+    if (!doc || !editor || (!dirty && !marksDirty)) return;
+    const send = (body) => {
+      try { quietly(fetch('/api/documents/' + doc.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true })); } catch {}
+    };
+    if (dirty) {
+      const content = editor.getValue(), patch = { content, baseVersion: doc.version };
+      if (!titleTouched && content.trim() && firstLine(content) !== doc.title) patch.title = firstLine(content);
+      send(JSON.stringify(patch));
+    }
+    const marks = JSON.stringify({ comments: commentsForSave(), highlights: highlightsForSave() });
+    if (new TextEncoder().encode(marks).length < 48 * 1024) send(marks);
   });
 
   // ---------------------------------------------------------------- monaco
@@ -1350,7 +2591,8 @@
     TNThemes.THEMES.forEach((t) => monaco.editor.defineTheme('tn-' + t.id, TNThemes.monacoTheme(t)));
     editor = monaco.editor.create($('editor'), Object.assign({
       value: '', language: 'markdown', theme: 'tn-' + current().id,
-      automaticLayout: true, minimap: { enabled: false }, wordWrap: 'on',
+      // No automaticLayout: see relayout(), and the ResizeObserver below.
+      minimap: { enabled: false }, wordWrap: 'on',
       // Wrapping measured by the browser, so a proportional font wraps where
       // the words really end.
       wrappingStrategy: 'advanced',
@@ -1374,11 +2616,87 @@
       bracketPairColorization: { enabled: false },
       accessibilitySupport: 'auto',
     }, modeOptions()));
-    editor.onDidChangeModelContent(() => {
-      if (!applying) schedule();
+    new ResizeObserver(relayout).observe($('editor'));
+    relayout();
+    editor.onDidChangeModelContent((e) => {
+      if (!applying) {
+        schedule();
+        noteTextChange(e);
+        // Undo for the ==marks== tidy is only offered until you type: after
+        // that, putting the old text back would throw away what you wrote.
+        // A deleted comment's Undo likewise: its words may have moved.
+        if (toastUndo && (toastUndo.tidy || toastUndo.marks)) hideToast();
+      }
       clearTimeout(countTimer); countTimer = setTimeout(paintCounts, 250);
     });
     editor.onDidChangeCursorSelection(paintPos);
+
+    // The slim scrollbar at the page's edge (see .vbar): follows the text,
+    // can be dragged, and a click on its track jumps there.
+    const vbar = $('vbar'), thumb = vbar.firstElementChild;
+    const metrics = () => {
+      const view = editor.getLayoutInfo().height, full = editor.getScrollHeight();
+      const track = vbar.clientHeight, size = Math.max(28, track * view / Math.max(full, 1));
+      return { view, full, track, size, room: Math.max(1, track - size), span: Math.max(1, full - view) };
+    };
+    function paintVbar() {
+      const can = editor.getScrollHeight() > editor.getLayoutInfo().height + 1;
+      vbar.classList.toggle('can', can);
+      if (!can) return;
+      const m = metrics();
+      thumb.style.height = m.size + 'px';
+      thumb.style.top = (m.room * editor.getScrollTop() / m.span) + 'px';
+    }
+    let vbarFade = null;
+    editor.onDidScrollChange(() => {
+      paintVbar(); layoutCards();
+      wrapEl.classList.toggle('scrolled', editor.getScrollTop() > 0);
+      vbar.classList.add('on');
+      clearTimeout(vbarFade); vbarFade = setTimeout(() => vbar.classList.remove('on'), 900);
+    });
+    editor.onDidContentSizeChange(() => { paintVbar(); layoutCards(); });
+    editor.onDidLayoutChange(() => { paintVbar(); layoutCards(); });
+    thumb.addEventListener('mousedown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const y0 = e.clientY, s0 = editor.getScrollTop(), m = metrics();
+      vbar.classList.add('drag');
+      const move = (ev) => editor.setScrollTop(s0 + (ev.clientY - y0) * m.span / m.room);
+      const up = () => { vbar.classList.remove('drag'); removeEventListener('mousemove', move); removeEventListener('mouseup', up); };
+      addEventListener('mousemove', move); addEventListener('mouseup', up);
+    });
+    vbar.addEventListener('mousedown', (e) => {
+      if (e.target !== vbar) return;
+      e.preventDefault();
+      const m = metrics(), y = e.clientY - vbar.getBoundingClientRect().top;
+      editor.setScrollTop((y - m.size / 2) * m.span / m.room);
+    });
+    // The caret on commented words lights up their card (and opens the
+    // comments, if they were tucked away — but not if you hid them). Just
+    // after Monaco reports the move rather than inside it: it can report it
+    // from inside a change to the decorations (see decorate). The card is
+    // put level with its words by layoutCards; nothing scrolls the column.
+    let caretQueued = false;
+    editor.onDidChangeCursorPosition(() => {
+      if (caretQueued) return;
+      caretQueued = true;
+      queueMicrotask(() => { caretQueued = false; caretMoved(); });
+    });
+    function caretMoved() {
+      if (!editor || (!cmDeco.size && !cmOn)) return;
+      const model = editor.getModel(), at = editor.getPosition();
+      let on = null;
+      for (const [id, deco] of cmDeco) {
+        if (byId(id)?.done) continue;        // tracked, but not one you are "on"
+        const r = at && model.getDecorationRange(deco);
+        if (r && r.containsPosition(at)) { on = id; break; }
+      }
+      if (on === cmOn) return;
+      cmOn = on;
+      paintAnchors();
+      if (on && $('rail').hidden && store.get('pad.rail') !== '0') { setRail(true, true); renderRail(); }
+      $('railList').querySelectorAll('.cm-card').forEach((el) => el.classList.toggle('on', el.dataset.cid === on));
+      layoutCards();
+    }
 
     // The editor's own right-click menu (and F1) gets the doc's actions too.
     const K = monaco.KeyMod, C = monaco.KeyCode;
@@ -1390,8 +2708,18 @@
     act('doc.bigger', 'Bigger text', [K.CtrlCmd | C.Equal], () => setSize(fontSize + 1), 3);
     act('doc.smaller', 'Smaller text', [K.CtrlCmd | C.Minus], () => setSize(fontSize - 1), 4);
     act('doc.resetSize', 'Reset text size', [K.CtrlCmd | C.Digit0], () => setSize(SIZES.def), 5);
+    // Highlight and comment come first in the right-click menu: they are
+    // what you reach for with words selected.
+    const note = (id, label, keys, run, order) => editor.addAction({
+      id, label, keybindings: keys, contextMenuGroupId: '0_note', contextMenuOrder: order, run,
+    });
+    note('doc.highlight', 'Highlight', [K.CtrlCmd | K.Shift | C.KeyH], toggleHighlight, 1);
+    note('doc.strike', 'Strike through', [K.CtrlCmd | K.Shift | C.KeyX], toggleStrike, 1.5);
+    note('doc.comment', 'Comment', [K.CtrlCmd | K.Alt | C.KeyM], addComment, 2);
     // ⌘S saves now rather than opening the browser's "save page" dialog.
     editor.addCommand(K.CtrlCmd | C.KeyS, () => { clearTimeout(timer); save(); });
+    editor.addCommand(K.CtrlCmd | C.KeyZ, smartUndo);
+    editor.addCommand(K.CtrlCmd | K.Shift | C.KeyZ, smartRedo);
     openFromHash();
   });
 })();

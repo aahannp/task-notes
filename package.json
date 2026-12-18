@@ -33,8 +33,8 @@
       "icon": "build/icon.icns",
       "identity": null,
       "extendInfo": {
-        "NSCalendarsFullAccessUsageDescription": "Task Notes shows your meetings alongside today's tasks and focus sessions. Your calendar is read on this Mac only and never leaves it.",
-        "NSCalendarsUsageDescription": "Task Notes shows your meetings alongside today's tasks and focus sessions. Your calendar is read on this Mac only and never leaves it."
+        "NSCalendarsFullAccessUsageDescription": "Task Notes shows your meetings alongside today's tasks. Your calendar is read on this Mac only and never leaves it.",
+        "NSCalendarsUsageDescription": "Task Notes shows your meetings alongside today's tasks. Your calendar is read on this Mac only and never leaves it."
       }
     },
     "dmg": {

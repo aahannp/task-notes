@@ -52,15 +52,16 @@ async function call(name, args) {
   return { text: r.result.content[0].text, error: !!r.result.isError };
 }
 
-test('every nutrition tool is listed, and none of them deletes', async () => {
+// Nutrition was taken out of the app, so its tools are no longer offered —
+// but they still answer when called by name (an older conversation may), and
+// that is what the rest of this file goes on to check.
+test('no nutrition tool is offered any more, and none of them deletes', async () => {
   const r = await rpc('tools/list', {});
-  const names = r.result.tools.map((t) => t.name).filter((n) => n.startsWith('nutrition_'));
-  for (const want of ['nutrition_today', 'nutrition_get_day', 'nutrition_log_food', 'nutrition_update_food_log',
-    'nutrition_add_food', 'nutrition_update_food', 'nutrition_log_weight', 'nutrition_get_weight_history',
-    'nutrition_summary', 'nutrition_update_settings', 'nutrition_copy_meal', 'nutrition_list_foods']) {
-    assert.ok(names.includes(want), want);
-  }
+  const names = r.result.tools.map((t) => t.name);
+  assert.deepStrictEqual(names.filter((n) => n.startsWith('nutrition_')), []);
   assert.ok(!names.some((n) => /delete|remove/.test(n)));
+  const today = await call('nutrition_today');
+  assert.ok(!today.error, today.text);
 });
 
 test('"Log two Amul protein shakes for breakfast."', async () => {
