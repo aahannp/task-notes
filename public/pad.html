@@ -21,6 +21,12 @@
   TNThemes.apply(document, TNThemes.resolve(localStorage, matchMedia('(prefers-color-scheme: dark)').matches));
 </script>
 <link rel="stylesheet" href="/vendor/monaco/vs/editor/editor.main.css" />
+<!-- The writing features, one file each (public/editor/): live preview,
+     editing commands, the views around the page, and spelling. -->
+<link rel="stylesheet" href="/editor/live.css" />
+<link rel="stylesheet" href="/editor/edit.css" />
+<link rel="stylesheet" href="/editor/views.css" />
+<link rel="stylesheet" href="/editor/spell.css" />
 <style>
   /* The palette arrives from themes.js as inline custom properties; these
      are only the fallback, the soft Light theme. */
@@ -229,7 +235,8 @@
     background: var(--btn); border-radius: 6px; padding: 1px 6px; justify-self: end; align-self: center; font-variant-numeric: tabular-nums; }
 
   /* ---- editor ---- */
-  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--main); }
+  /* By its place, not just its class: Monaco names a part of its own widgets .main too. */
+  .shell > .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--main); }
   .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 8px; background: var(--main); }
   .crumb { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--side-muted); padding-left: 4px; }
   /* "doc" reads as "Doc", and on its own (no folder) it is not shown at all. */
@@ -252,6 +259,10 @@
   .head { flex-shrink: 0; width: min(100% - 2 * var(--gutter), var(--col)); margin: 0 auto; padding: 28px 0 8px; }
   .title { display: block; width: 100%; height: 34px; font: 650 28px/34px var(--writing); letter-spacing: -.3px; color: var(--side-text);
     background: none; border: 0; padding: 0; margin: 0; outline: none; text-overflow: ellipsis; }
+  /* Named by its first heading: the heading says the name; the field folds
+     away until it is focused (Rename…). */
+  body.title-from-heading .head { padding-bottom: 0; }
+  body.title-from-heading .title:not(:focus) { height: 0; opacity: 0; }
   /* An unnamed note says so quietly, not in the weight of a real title. */
   .title::placeholder { color: var(--side-muted); opacity: 1; font-weight: 500; }
   body:not(.prose) .head { width: auto; margin: 0; padding: 12px 16px 6px 24px; }
@@ -273,8 +284,12 @@
   #editor { flex: 1; min-height: 0; min-width: 0; }
   /* Once the text has scrolled, its top edge fades softly under the title
      rather than being cut off in the middle of a line. */
-  .editwrap.scrolled #editor { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px);
-    mask-image: linear-gradient(to bottom, transparent, #000 14px); }
+  /* A wash of the page's own colour over the top edge, not a mask: a mask
+     would also cut off the popups that open above the text (the / menu,
+     suggestions, hovers). They sit above this; it takes no clicks. */
+  .editwrap::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; z-index: 4;
+    pointer-events: none; background: linear-gradient(to bottom, var(--main), transparent); opacity: 0; transition: opacity 150ms ease; }
+  .editwrap.scrolled::before { opacity: 1; }
   body.prose .editwrap { padding: 0 var(--gutter); cursor: text; }
   body.prose #editor { flex: 0 1 var(--col); }
   /* With the comments open the page is narrower; rather than centring the
@@ -293,6 +308,10 @@
   .status.bad i { background: var(--bad); }
   .status.new i { background: var(--side-muted); }
   .status.bad { color: var(--bad); }
+  /* The word count opens the full count (words, characters, reading time). */
+  .sbbtn { height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer;
+    font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .sbbtn:hover { background: var(--hover); color: var(--side-text); }
   /* Line and column are for code. */
   body.prose #sbPos { display: none; }
   /* The language, as VS Code's status bar has it: click it to change it. */
@@ -437,6 +456,26 @@
   .monaco-editor .cm-anchor { background: none;
     box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--link) 70%, transparent); cursor: pointer; }
   .monaco-editor .cm-anchor.on { background: var(--accent-tint); }
+  /* The editor's right-click menu is drawn by Monaco in a shadow root beside
+     the editor, not inside it, so the theme's menu colours (set on the
+     editor) never reach it and it showed through to the text. It takes the
+     app's own menu look instead, in every theme. */
+  .shadow-root-host {
+    --vscode-menu-background: var(--field);
+    --vscode-menu-foreground: var(--side-text);
+    --vscode-menu-selectionBackground: color-mix(in srgb, var(--link) 14%, var(--field));
+    --vscode-menu-selectionForeground: var(--side-text);
+    --vscode-menu-selectionBorder: transparent;
+    --vscode-menu-separatorBackground: var(--line);
+    --vscode-menu-border: var(--line);
+    --vscode-widget-shadow: rgb(var(--ink) / .18);
+    --vscode-keybindingLabel-foreground: var(--side-muted);
+  }
+  html[data-mode="dark"] .shadow-root-host {
+    --vscode-menu-background: var(--btn);
+    --vscode-menu-selectionBackground: color-mix(in srgb, var(--link) 18%, var(--btn));
+    --vscode-widget-shadow: rgb(0 0 0 / .5);
+  }
   /* Monaco's own placeholder ("Jot anything down…") is a fixed grey; this is
      the theme's muted colour, readable on every page. (By id: Monaco's own
      stylesheet is loaded again after this one.) */
@@ -462,11 +501,13 @@
      over the page, so it opens at any width. */
   /* First the way back and Full screen drop their words, and the crumb its
      "Doc ›"; only in a really narrow window do the rest go icon-only. */
-  @media (max-width: 1060px) {
-    #backBtn .lbl, #fsBtn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Insert and Format are for Markdown notes; a code doc has neither. */
+  body:not(.md) #insBtn, body:not(.md) #fmtBtn { display: none; }
+  @media (max-width: 1280px) {
+    #backBtn .lbl, #fsBtn .lbl, #moreBtn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .crumb > span:first-child, .crumb > span:first-child + .sep { display: none; }
   }
-  @media (max-width: 760px) {
+  @media (max-width: 1000px) {
     .toolbar { gap: 2px; }
     .tool { padding: 0 8px; }
     .tool .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -536,6 +577,14 @@
 
     <h2>Shortcuts</h2>
     <dl class="keys">
+      <dt>⌘/</dt><dd>Every shortcut</dd>
+      <dt>⌘B ⌘I ⌘U</dt><dd>Bold, italic, underline</dd>
+      <dt>⌘K</dt><dd>Link</dd>
+      <dt>⌥⌘1–3</dt><dd>Heading</dd>
+      <dt>⇧⌘7 ⇧⌘8 ⇧⌘9</dt><dd>Numbers, bullets, checklist</dd>
+      <dt>/</dt><dd>Insert anything</dd>
+      <dt>[[</dt><dd>Link to a note</dd>
+      <dt>⌘E</dt><dd>Reading view</dd>
       <dt>⇧⌘H</dt><dd>Highlight</dd>
       <dt>⇧⌘X</dt><dd>Strike through</dd>
       <dt>⌥⌘M</dt><dd>Comment</dd>
@@ -573,6 +622,14 @@
         <span id="crumbFolder" hidden></span>
       </nav>
       <span class="spring"></span>
+      <!-- Insert and Format: everything the note can hold and every way its
+           words can look, as menus that list their shortcuts beside them. -->
+      <button class="tool" id="insBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Insert" title="Insert a table, image, code block, link…">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg><span class="lbl">Insert</span>
+      </button>
+      <button class="tool" id="fmtBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Format" title="Bold, headings, lists, quotes…">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></svg><span class="lbl">Format</span>
+      </button>
       <button class="tool" id="hlBtn" type="button" aria-keyshortcuts="Meta+Shift+H" aria-label="Highlight" title="Highlight the selected words (⇧⌘H)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5L11 18H6v-5z"/><path d="M4 21h16"/></svg><span class="lbl">Highlight</span>
       </button>
@@ -604,10 +661,36 @@
             <span class="pop-l" id="fontL">Font</span>
             <div class="seg" id="fontSeg" role="group" aria-labelledby="fontL"></div>
           </div>
+          <!-- Switches the editor modules read (Pad.setting): how Markdown
+               shows while you write, spelling, and the outline beside the page. -->
+          <div class="pop-row">
+            <span class="pop-l" id="liveL">Markdown</span>
+            <div class="seg" data-set="live" role="group" aria-labelledby="liveL">
+              <button type="button" data-v="on" title="Show headings, bold, lists and the rest as they will look">Live preview</button>
+              <button type="button" data-v="off" title="Show every # and * as typed">Source</button>
+            </div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-l" id="spellL">Spelling</span>
+            <div class="seg" data-set="spell" role="group" aria-labelledby="spellL">
+              <button type="button" data-v="on">Check</button>
+              <button type="button" data-v="off">Off</button>
+            </div>
+          </div>
+          <div class="pop-row">
+            <span class="pop-l" id="outlineL">Outline beside the page</span>
+            <div class="seg" data-set="outline" role="group" aria-labelledby="outlineL">
+              <button type="button" data-v="on">Show</button>
+              <button type="button" data-v="off">Hide</button>
+            </div>
+          </div>
         </div>
       </span>
       <button class="tool" id="fsBtn" type="button" aria-pressed="false" aria-keyshortcuts="Control+Meta+F" aria-label="Full screen" title="Full screen (⌃⌘F)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl" id="fsLabel">Full screen</span>
+      </button>
+      <button class="tool" id="moreBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More" title="Reading view, outline, history, export…">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg><span class="lbl">More</span>
       </button>
     </div>
     <div class="conflict" id="conflict" role="alert" hidden>
@@ -634,7 +717,7 @@
     <footer class="statusbar" aria-label="Doc status">
       <span class="status" id="status" role="status"><i aria-hidden="true"></i><span id="statusText">Loading…</span></span>
       <span class="grow"></span>
-      <span id="sbWords">0 words</span><span id="sbPos">Ln 1, Col 1</span>
+      <button class="sbbtn" id="sbWords" type="button" title="Word count (⇧⌘C)">0 words</button><span id="sbPos">Ln 1, Col 1</span>
       <label class="fmt" title="Is this a note, or code in some language?">Format <select class="sbsel" id="lang" aria-label="Format"></select></label>
     </footer>
   </main>
@@ -643,6 +726,10 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button id="toastUndo" type="button">Undo</button></div>
 
 <script src="/vendor/monaco/vs/loader.js"></script>
+<!-- Plain functions over Markdown text (no editor, no page): read by the
+     modules below, and by the tests in test/md-*.test.js. -->
+<script src="/editor/md-core.js"></script>
+<script src="/editor/md-render.js"></script>
 <script>
 (function () {
   'use strict';
@@ -692,6 +779,203 @@
   };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ------------------------------------------------------------ Pad, for the modules
+  // The writing features live in public/editor/*.js. They reach the page
+  // only through this: the editor once it exists, the doc that is open, the
+  // server, the menus and toast, a few switches, and events for the moments
+  // they care about. Nothing else of this file is theirs to touch.
+  const hooks = {};
+  const optionHooks = [];
+  const commands = [];
+  const SETTINGS = { live: 'on', spell: 'on', outline: 'on' };
+  const Pad = window.Pad = {
+    get editor() { return editor; },
+    get monaco() { return window.monaco; },
+    EMBED, esc, store,
+    api: (...a) => api(...a),
+    toast: (...a) => toast(...a),
+    status: (...a) => status(...a),
+    tell: (...a) => tell(...a),
+    // Called once the editor exists (at once, if it already does).
+    ready(fn) { if (editor) fn(Pad); else (hooks.ready = hooks.ready || []).push(fn); },
+    // open (a doc, or a new one, is on the page), lang, size, theme, list,
+    // setting (name, value), mode (reading view on or off).
+    on(ev, fn) { (hooks[ev] = hooks[ev] || []).push(fn); },
+    emit(ev, ...a) { (hooks[ev] || []).slice().forEach((f) => { try { f(...a); } catch (e) { console.error('[pad:' + ev + ']', e); } }); },
+    doc: () => doc,
+    docs: () => allDocs,
+    folders: () => allFolders,
+    loadList: () => loadList(),
+    isProse: () => isProse(),
+    isMarkdown: () => $('lang').value === 'markdown',
+    fontSize: () => fontSize,
+    // The doc as it is saved, made now if it is new (an image needs an id).
+    async ensureDoc() {
+      if (!doc && editor) { clearTimeout(timer); await idle(); dirty = true; await save(); await idle(); }
+      return doc;
+    },
+    // kind: 'restore' when the text is a version put back from the history.
+    async saveNow(kind) {
+      clearTimeout(timer); await idle();
+      if (kind && dirty) saveKind = kind;
+      return save();
+    },
+    // Opened once: the hash change this makes is not taken as a second request.
+    openDoc(id) {
+      const h = '#' + encodeURIComponent(id);
+      if (location.hash !== h) { ownHash = h; location.hash = h; }
+      return openFromHash();
+    },
+    async createDoc({ title, content, folder, language }) {
+      const r = await api('POST', '/api/documents', { title: title || 'Untitled', content: content || '', folder: folder || '', language: language || 'markdown' });
+      if (r.code !== 201) throw new Error((r.body && r.body.error) || 'could not create');
+      loadList(); tell('tn:docs-changed', r.body.document.id);
+      return r.body.document;
+    },
+    // Highlights, strikes and comments where they are now (character offsets).
+    marks: () => ({ highlights: editor ? highlightsForSave() : [], comments: editor ? commentsForSave() : [] }),
+    // Text that an edit moves (a line moved up, rows sorted) takes its
+    // highlights, strikes and comments along. map(start, end) gives a mark's
+    // new [start, end] after the edit (offsets before → after), or null to
+    // leave it to the editor as usual; apply() makes the edit itself. ⌘Z puts
+    // the marks back where they were along with the text.
+    moveMarks(map, apply) {
+      if (!editor) return apply();
+      const model = editor.getModel();
+      syncHighlights(); syncOffsets();
+      // How the marks stand before the edit, kept under the text's version
+      // from before it: ⌘Z back to that version puts them back exactly,
+      // even when the edit cut none of them (a same-length swap).
+      const verBefore = model.getAlternativeVersionId(), before = marksState();
+      const plan = [];
+      highlights.forEach((h) => plan.push([h, map(h.start, h.end), 'hl']));
+      comments.forEach((c) => { if (!c.gone) plan.push([c, map(c.start, c.end), 'cm']); });
+      const out = apply();
+      const text = editor.getValue();
+      let moved = false;
+      plan.forEach(([m, to, kind]) => {
+        if (!to || !(to[1] > to[0]) || to[1] > text.length) return;
+        m.start = to[0]; m.end = to[1]; m.quote = text.slice(to[0], to[1]).slice(0, 1000); m.gone = false;
+        // The edit may have taken a highlight off the list while its words
+        // were gone for a moment (deleted, then put back elsewhere).
+        if (kind === 'hl' && !highlights.includes(m)) highlights.push(m);
+        moved = true;
+      });
+      if (moved) {
+        paintHighlights(false); paintAnchors(false); renderRail(); saveMarks();
+        marksAt.set(verBefore, before);
+        // …and ⇧⌘Z forward to this version puts them where they went.
+        snapMarks(true);
+        marksAt.set(model.getAlternativeVersionId(), marksState());
+      }
+      return out;
+    },
+    menu: (...a) => openMenu(...a),
+    closeMenu: () => closeMenu(false),
+    toggleSide: () => toggleSide(), setSide: (v) => setSide(v), toggleFs: () => toggleFs(),
+    toggleHighlight: () => toggleHighlight(), toggleStrike: () => toggleStrike(), addComment: () => addComment(),
+    // A switch from the Aa panel: 'on' or 'off'.
+    setting: (name) => (store.get('pad.set.' + name) || SETTINGS[name] || 'on'),
+    setSetting(name, v) { store.set('pad.set.' + name, v); paintSettings(); Pad.emit('setting', name, v); },
+    // fn(options, { prose, md }) adds to the editor options for the current
+    // language; asked again whenever the language, size or font changes.
+    options(fn) { optionHooks.push(fn); if (editor) editor.updateOptions(modeOptions()); },
+    // One command, everywhere it belongs: its shortcut, F1, and the Insert,
+    // Format and More menus. { id, label, menu: 'insert'|'format'|'more',
+    // section, kbd: '⌘B', keys: [monaco keybinding], when: 'md'|'prose'|'any',
+    // context: true (in the right-click menu too), run() }.
+    command(def) { commands.push(def); if (editor) bindCommand(def); },
+    commands: () => commands.slice(),
+    // The diagram library, once, for live preview and the reading view.
+    // Parts of it register themselves with any AMD `define` they can see —
+    // and Monaco's loader is one, which then throws and leaves no mermaid —
+    // so it runs with `define` hidden from it alone (not from the page,
+    // where Monaco may be loading a language at the same moment).
+    loadMermaid() {
+      if (window.mermaid) return Promise.resolve(window.mermaid);
+      if (!mermaidLoading) {
+        mermaidLoading = fetch('/vendor/mermaid.min.js').then((r) => {
+          if (!r.ok) throw new Error('mermaid ' + r.status);
+          return r.text();
+        }).then((code) => {
+          // Its outer `var` would be local inside the function; the global
+          // it fills in is made first instead.
+          window.__esbuild_esm_mermaid_nm = window.__esbuild_esm_mermaid_nm || {};
+          // eslint-disable-next-line no-new-func
+          new Function('define', code.replace(/^"use strict";var __esbuild_esm_mermaid_nm;/, '"use strict";'))(undefined);
+          if (!window.mermaid) throw new Error('mermaid did not load');
+          return window.mermaid;
+        }).catch((e) => { mermaidLoading = null; throw e; });
+      }
+      return mermaidLoading;
+    },
+  };
+  let mermaidLoading = null;
+  // Monaco context keys: a Markdown note, and any prose. A command marked
+  // when: 'md' (or 'prose') only takes its keys there, so code keeps
+  // Monaco's own bindings (⌘K chords, ⌘L, ⌘/ …).
+  let mdKey = null, proseKey = null;
+  const WHEN = { md: 'tnMd', prose: 'tnProse' };
+  function bindCommand(def) {
+    if (!def.keys && !def.context && def.palette === false) return;
+    try {
+      // One entry per label in F1: a menu-only twin of an action already
+      // there (Highlight, Link…) adds nothing but a duplicate.
+      if (!def.keys && !def.context && editor.getActions().some((a) => a.label === def.label)) return;
+      editor.addAction({
+        id: 'tn.' + def.id, label: def.label,
+        keybindings: def.keys || undefined,
+        precondition: WHEN[def.when] || undefined,
+        // Keys act on the note's text only — never from the find box or F1.
+        keybindingContext: def.keys ? 'editorTextFocus' : undefined,
+        contextMenuGroupId: def.context ? (typeof def.context === 'string' ? def.context : '1_' + (def.menu || 'doc')) : undefined,
+        contextMenuOrder: def.order || 0,
+        run: () => def.run(),
+      });
+    } catch (e) { console.error('[pad:command ' + def.id + ']', e); }
+  }
+  // Is a command usable here? Menus grey out (and skip) the ones that are not.
+  function usable(def) {
+    if (def.when === 'md') return $('lang').value === 'markdown';
+    if (def.when === 'prose') return isProse();
+    return true;
+  }
+  // Insert, Format and More: the registered commands, in their sections.
+  // Sections in the order they read best, whichever module registered first.
+  const SECTION_ORDER = {
+    format: ['text', 'para', 'lists', 'case', 'clear'],
+    insert: ['text', 'blocks', 'media', 'links', 'smart'],
+    more: ['view', 'notes', 'export', 'file', 'fold', 'help'],
+  };
+  function commandMenu(which, btn, label) {
+    const order = SECTION_ORDER[which] || [];
+    const rank = (c) => { const i = order.indexOf(c.section); return i < 0 ? order.length : i; };
+    const list = commands.filter((c) => c.menu === which && usable(c) && (!c.visible || c.visible()))
+      .map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([c]) => c);
+    const items = [];
+    let sec = null;
+    list.forEach((c) => {
+      if (sec !== null && c.section !== sec) items.push(null);
+      sec = c.section;
+      items.push([typeof c.title === 'function' ? c.title() : c.label, () => {
+        c.run();
+        // Focus left nowhere (the menu is gone): back to the words.
+        setTimeout(() => { if (editor && (!document.activeElement || document.activeElement === document.body)) editor.focus(); }, 0);
+      }, c.kbd ? esc(c.kbd) : '']);
+    });
+    if (!items.length) items.push([which === 'more' ? 'Nothing here yet' : 'Only for notes, not code', () => {}]);
+    const r = btn.getBoundingClientRect();
+    btn.setAttribute('aria-expanded', 'true');
+    openMenu(items, r.left, r.bottom + 6, btn, label);
+  }
+  // The Aa panel's switches.
+  function paintSettings() {
+    document.querySelectorAll('.seg[data-set]').forEach((seg) => {
+      const v = Pad.setting(seg.dataset.set);
+      seg.querySelectorAll('button[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    });
+  }
+
   function status(text, kind) {
     $('statusText').textContent = text;
     $('status').className = 'status' + (kind ? ' ' + kind : '');
@@ -729,6 +1013,7 @@
     TNThemes.apply(document, t);
     $('theme').value = t.id;
     if (window.monaco) monaco.editor.setTheme('tn-' + t.id);
+    Pad.emit('theme', t);
   }
   window.padTheme = (id) => paintTheme(TNThemes.byId[id] || current());
   $('theme').onchange = () => {
@@ -741,14 +1026,66 @@
   paintTheme(current());
 
   // --------------------------------------------------------------- saving
-  function firstLine(text) {
+  // How notes were named before the editor knew Markdown: the first line
+  // with its #s off. Still recognised, so an older note named that way keeps
+  // following its first line.
+  function plainFirstLine(text) {
     const l = (text.split('\n').find((x) => x.trim()) || '').replace(/^#+\s*/, '').trim();
     return l.slice(0, 80) || 'Untitled';
+  }
+  // A note's name from its words: the first heading or line of prose, as a
+  // reader sees it. Properties, code, tables, maths, dividers and comments at
+  // the top are passed over — a table's first row is not a name.
+  const NOT_A_NAME = new Set(['blank', 'front', 'fence', 'code', 'math', 'mathfence', 'comment', 'table', 'hr', 'footdef']);
+  function firstLine(text) {
+    const C = window.MdCore;
+    if (!C || !C.scan) return plainFirstLine(text);
+    try {
+      const sc = C.scan(text);
+      for (let i = 0; i < sc.lines.length; i++) {
+        const li = sc.lines[i];
+        if (!li || NOT_A_NAME.has(li.kind) || !li.text.trim()) continue;
+        let t;
+        if (li.kind === 'heading') { const h = sc.headings.find((x) => x.line === i + 1); t = h ? (h.plain || h.text) : li.text.replace(/^#+\s*/, ''); }
+        else {
+          t = li.text;
+          if (li.kind === 'quote') t = t.replace(/^(\s*>)+\s?/, '').replace(/^\[![\w-]+\][+-]?\s*/, '');
+          if (li.list) t = t.slice(li.list.contentStart);
+          // A line that is only a link to another note, or a comment, is not
+          // this note's name.
+          if (/^\s*!?\[\[[^\]]*\]\]\s*$/.test(t) || /^\s*<!--[\s\S]*-->\s*$/.test(t)) continue;
+          t = t.replace(/!?\[\[([^\]|#]*)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g, (m, a, b) => b || a)
+            .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1');
+          if (C.clearInline) t = C.clearInline(t);
+          t = t.replace(/<\/?[a-z][^>]*>/gi, '').replace(/%%.*?%%/g, '');
+        }
+        t = t.replace(/\s+/g, ' ').trim();
+        if (t) return t.slice(0, 80);
+      }
+    } catch (e) { console.error('[pad:title]', e); }
+    return 'Untitled';
+  }
+  // The name to give a note from its words: its first line, unless another
+  // note is already called that — then [[that name]] would mean two notes —
+  // so it says which, with a number.
+  function nameFor(text, selfId) {
+    const base = firstLine(text);
+    if (base === 'Untitled') return base;
+    const taken = new Set(allDocs.filter((d) => d.id !== selfId).map((d) => String(d.title || '').toLowerCase()));
+    if (!taken.has(base.toLowerCase())) return base;
+    for (let n = 2; n < 100; n++) if (!taken.has((base + ' ' + n).toLowerCase())) return base + ' ' + n;
+    return base;
   }
   // A note is named by its first line until you name it yourself: a note
   // still called Untitled, or called exactly what its first line says, is
   // one you have not named.
-  const autoNamed = (title, content) => !title || title === 'Untitled' || title === firstLine(content || '');
+  const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const autoNamed = (title, content) => {
+    if (!title || title === 'Untitled') return true;
+    const a = firstLine(content || ''), b = plainFirstLine(content || '');
+    // …or the first line with a number after it (another note had the name).
+    return title === a || title === b || new RegExp('^(' + reEsc(a) + '|' + reEsc(b) + ') \\d+$').test(title);
+  };
   function schedule() {
     dirty = true;
     status('Saving…', 'saving');
@@ -760,17 +1097,23 @@
   async function idle() { while (saving) await new Promise((r) => setTimeout(r, 25)); }
   // Every save names the version it started from, so an edit made in the
   // app meanwhile is noticed instead of quietly overwritten.
+  // What the next save is, when it is not ordinary typing: 'restore' (a
+  // version put back from the history), which the server always keeps.
+  let saveKind = null;
   async function save(force) {
     if (!dirty || saving || !editor) return;
     saving = true;
+    const hashAtStart = location.hash;
+    const kind = saveKind;
+    saveKind = null;
     const content = editor.getValue(), seq = openSeq;
     try {
       if (!doc) {
         // A new doc only exists once there is something in it — words, or
         // a name — otherwise every visit to /pad would leave an empty one.
         const r = await api('POST', '/api/documents', {
-          title: pendingTitle || firstLine(content),
-          content, language: $('lang').value, folder: newDocFolder,
+          title: pendingTitle || nameFor(content),
+          content, language: $('lang').value, folder: newDocFolder, autosave: true,
         });
         if (r.code !== 201) throw new Error(r.body.error || 'could not create');
         // You went to another doc while this one was being made: it is
@@ -779,7 +1122,12 @@
         doc = r.body.document;
         pendingTitle = '';
         newDocFolder = '';
-        history.replaceState(null, '', location.pathname + location.search + '#' + doc.id);
+        // Marks already on the page (a note removed elsewhere, kept as a
+        // copy by typing): saved with it, not left on screen only.
+        const hl = highlightsForSave(), cm = commentsForSave();
+        if (hl.length || cm.length) await api('PUT', '/api/documents/' + doc.id, { highlights: hl, comments: cm });
+        // Not if you have meanwhile asked to go somewhere else.
+        if (location.hash === hashAtStart) history.replaceState(null, '', location.pathname + location.search + '#' + doc.id);
         dirty = editor.getValue() !== content;
         loadList();
         tell('tn:doc-open', doc.id);
@@ -790,12 +1138,18 @@
         const id = doc.id;
         const patch = { content, comments: commentsForSave(), highlights: highlightsForSave() };
         if (!force) patch.baseVersion = doc.version;
+        // Ordinary typing: the server keeps one version per stretch of it.
+        // "Keep mine" and a restore are always kept.
+        if (!force && !kind) patch.autosave = true;
         // Not named by you yet: the name follows the first line, as it is now.
-        if (!titleTouched && content.trim() && firstLine(content) !== doc.title) patch.title = firstLine(content);
+        if (!titleTouched && content.trim() && nameFor(content, id) !== doc.title) patch.title = nameFor(content, id);
         const r = await api('PUT', '/api/documents/' + id, patch);
         // Another doc is open now: this answer is about the one you left.
         if (seq !== openSeq || !doc || doc.id !== id) return;
         if (r.code === 409) { $('conflict').hidden = false; status('Changed elsewhere', 'bad'); return; }
+        // Gone from the server (removed on the other Mac, say): the words on
+        // the page are kept, as a new note of the same name.
+        if (r.code === 404) { await keepAsNew(content); return; }
         if (r.code !== 200) throw new Error(r.body.error || 'save failed');
         const renamed = r.body.document.title !== doc.title;
         doc = r.body.document;
@@ -813,6 +1167,17 @@
       saving = false;
     }
   }
+  async function keepAsNew(content) {
+    const was = doc, marks = { highlights: highlightsForSave(), comments: commentsForSave() };
+    const r = await api('POST', '/api/documents', { title: was.title, content, folder: was.folder || '', language: was.language || $('lang').value });
+    if (r.code !== 201) throw new Error(r.body.error || 'could not keep it');
+    doc = r.body.document;
+    if (marks.highlights.length || marks.comments.length) await api('PUT', '/api/documents/' + doc.id, marks);
+    history.replaceState(null, '', location.pathname + location.search + '#' + doc.id);
+    dirty = editor.getValue() !== content;
+    loadList(); tell('tn:doc-open', doc.id); tell('tn:docs-changed', doc.id);
+    toast('This note was removed elsewhere — your words are kept as a new note');
+  }
   $('keepMine').onclick = () => { $('conflict').hidden = true; dirty = true; save(true); };
   $('takeTheirs').onclick = async () => { $('conflict').hidden = true; dirty = false; await open(doc.id); };
 
@@ -823,7 +1188,28 @@
   // own, rather than adding to "Untitled", and the first line is not
   // repeated in bold right above itself.
   const titleValue = () => (doc ? (titleTouched ? doc.title : '') : pendingTitle);
+  // Named after its own first heading, a note would say its name twice —
+  // the title, then the heading right under it. Then the heading is the
+  // name, and the title field folds away (it comes back when focused, by
+  // Rename…). An exported page does the same.
+  function namedByHeading() {
+    if (!doc || titleTouched || !isProse() || !editor) return false;
+    const C = window.MdCore;
+    if (!C || !C.scan) return false;
+    try {
+      const sc = C.scan(editor.getValue());
+      for (let i = 0; i < sc.lines.length; i++) {
+        const li = sc.lines[i];
+        if (!li || li.kind === 'blank' || li.kind === 'front') continue;
+        if (li.kind !== 'heading') return false;
+        const h = sc.headings.find((x) => x.line === i + 1);
+        return !!h && (h.plain || h.text) === doc.title;
+      }
+    } catch {}
+    return false;
+  }
   function paintTitle() {
+    document.body.classList.toggle('title-from-heading', namedByHeading());
     const t = doc ? doc.title : pendingTitle;
     $('title').placeholder = doc && !titleTouched ? doc.title || 'Untitled' : 'Untitled';
     if (document.activeElement !== $('title')) $('title').value = titleValue();
@@ -888,7 +1274,7 @@
   // The editor options that differ between prose and code.
   function modeOptions() {
     const prose = isProse();
-    return {
+    const o = {
       fontFamily: prose ? FONTS[writeFont] : FONTS.mono,
       fontSize, lineHeight: Math.round(fontSize * (prose ? 1.65 : 1.6)),
       lineNumbers: prose ? 'off' : 'on', lineNumbersMinChars: prose ? 0 : 3,
@@ -902,12 +1288,16 @@
       scrollbar: { vertical: prose ? 'hidden' : 'auto', horizontal: 'auto',
         verticalScrollbarSize: 9, horizontalScrollbarSize: 9, useShadows: false },
     };
+    optionHooks.forEach((f) => { try { f(o, { prose, md: $('lang').value === 'markdown' }); } catch (e) { console.error(e); } });
+    return o;
   }
   function paintLang() {
     const prose = isProse();
     document.body.classList.toggle('prose', prose);
     document.documentElement.style.setProperty('--writing', prose && writeFont !== 'mono' ? FONTS[writeFont] : FONTS.sans);
-    if (editor) editor.updateOptions(modeOptions());
+    document.body.classList.toggle('md', $('lang').value === 'markdown');
+    if (editor) { editor.updateOptions(modeOptions()); if (mdKey) { mdKey.set($('lang').value === 'markdown'); proseKey.set(prose); } }
+    Pad.emit('lang', $('lang').value);
   }
   $('fontSeg').onclick = (e) => {
     const b = e.target.closest('button[data-f]'); if (!b) return;
@@ -964,6 +1354,7 @@
       || [...new Set(allDocs.filter((d) => d.folder).flatMap((d) => ancestors(d.folder)))].sort();
     paintList();
     if ($('filter').value.trim()) runSearch();
+    Pad.emit('list');
   }
 
   // Searching looks through what the notes say, not only their names: the
@@ -1145,7 +1536,8 @@
     // Clearing the address quietly: setting location.hash would also fire
     // hashchange, and open a second new doc on top of this one.
     if (location.hash) history.pushState(null, '', location.pathname + location.search);
-    await openFromHash();
+    // Refused (this note's words are not saved yet): stay as it is.
+    if (await openFromHash() === false) return;
     newDocFolder = folder || '';
     revealFolder(newDocFolder);
     paintTitle();
@@ -1417,6 +1809,8 @@
     monaco.editor.setModelLanguage(editor.getModel(), $('lang').value);
     applying = false;
     if (pos) { editor.setPosition(pos); editor.setScrollTop(top); }
+    // Another note starts at its top, not wherever the last one was scrolled to.
+    else editor.setScrollTop(0);
     dirty = false;
     paintTitle(); paintCounts();
     placeHighlights(doc.highlights); placeComments(doc.comments); resetMarkHistory();
@@ -1426,6 +1820,7 @@
       undo.tidy = true;
       toast('Turned the old == and ~~ marks into highlights', undo);
     }
+    Pad.emit('open', doc, !!keepPlace);
   }
   // Undo for the tidy: the note's text exactly as it was, ==marks== and all,
   // with its highlights and comments as they were, saved like that. It is
@@ -1457,6 +1852,7 @@
     paintTitle(); paintCounts();
     placeHighlights([]); placeComments([]); resetMarkHistory();
     status('New — saved once you type', 'new');
+    Pad.emit('open', null, false);
     editor.focus();
   }
   // Going to another doc. One at a time and in order, and only once whatever
@@ -1471,15 +1867,40 @@
     // Nothing until Monaco is ready: it calls this itself then, and so
     // picks up a hash that changed before.
     if (!editor) return;
+    // Where you asked to go, before saving this note can touch the address.
+    const target = location.hash;
+    // Nothing can be typed into the note being left while the switch is under
+    // way (it would be lost when the next one's text arrives).
+    const ro = editor.getOption(monaco.editor.EditorOption.readOnly);
+    editor.updateOptions({ readOnly: true });
+    try { return await switchTo(target); } finally { editor.updateOptions({ readOnly: ro }); }
+  }
+  async function switchTo(target) {
     clearTimeout(timer);
     await idle();
     if (dirty) { await save(); await idle(); }
+    // Words that could not be saved (it changed elsewhere, or the server is
+    // not answering) are not left behind: stay on this note until they are.
+    if (dirty && (doc || editor.getValue().trim())) {
+      const here = doc ? '#' + encodeURIComponent(doc.id) : '';
+      if (location.hash !== here) history.replaceState(null, '', location.pathname + location.search + here);
+      toast(!$('conflict').hidden ? 'This note changed elsewhere — choose Keep mine or Use the other version first' : 'Not saved yet — staying here so nothing is lost');
+      return false;
+    }
     await flushMarks();
-    const id = decodeURIComponent(location.hash.slice(1));
+    if (location.hash !== target) history.replaceState(null, '', location.pathname + location.search + target);
+    const id = decodeURIComponent(target.slice(1));
     if (id) { if (await open(id)) editor.focus(); } else startNew();
     loadList();
   }
-  window.addEventListener('hashchange', openFromHash);
+  // A hash that Pad.openDoc set itself is already being opened.
+  let ownHash = null;
+  window.addEventListener('hashchange', () => {
+    // (Even if that open was refused and the address put back since.)
+    const mine = !!ownHash;
+    ownHash = null;
+    if (!mine) openFromHash();
+  });
 
   // ----------------------------------------------------- right-click menu
   // Two-finger click (or the menu key, or Shift+F10) on a doc or a folder in
@@ -1555,6 +1976,7 @@
   function closeMenu(restore) {
     if (menu.hidden) return;
     menu.hidden = true;
+    document.querySelectorAll('.tool[aria-haspopup="menu"][aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
     if (restore !== false && menuReturn) menuReturn.focus();
   }
   $('docs').addEventListener('contextmenu', (e) => {
@@ -1744,6 +2166,7 @@
     $('size').textContent = fontSize;
     $('size').setAttribute('aria-label', 'Text size ' + fontSize);
     if (editor) editor.updateOptions(modeOptions());
+    Pad.emit('size', fontSize);
   }
   $('smaller').onclick = () => setSize(fontSize - 1);
   $('bigger').onclick = () => setSize(fontSize + 1);
@@ -1777,6 +2200,24 @@
     $('aaBtn').setAttribute('aria-pressed', String(open));
   }
   $('aaBtn').onclick = () => setPop($('aaPop').hidden);
+  document.querySelectorAll('.seg[data-set]').forEach((seg) => {
+    seg.onclick = (e) => {
+      const b = e.target.closest('button[data-v]'); if (!b) return;
+      Pad.setSetting(seg.dataset.set, b.dataset.v);
+    };
+  });
+  paintSettings();
+  // A second click on the button that opened a menu closes it.
+  const menuButton = (id, which, label) => {
+    $(id).addEventListener('mousedown', (e) => { if (!menu.hidden && menuReturn === $(id)) { e.preventDefault(); e.stopPropagation(); closeMenu(false); $(id).dataset.justClosed = '1'; } });
+    $(id).onclick = () => {
+      if ($(id).dataset.justClosed) { delete $(id).dataset.justClosed; return; }
+      commandMenu(which, $(id), label);
+    };
+  };
+  menuButton('insBtn', 'insert', 'Insert');
+  menuButton('fmtBtn', 'format', 'Format');
+  menuButton('moreBtn', 'more', 'More');
   document.addEventListener('mousedown', (e) => { if (!$('aaPop').hidden && !e.target.closest('.popwrap')) setPop(false); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('aaPop').hidden) { e.preventDefault(); setPop(false); $('aaBtn').focus(); }
@@ -1796,8 +2237,28 @@
     relayout();
   }
   const quietly = (p) => { if (p && p.catch) p.catch(() => {}); };
+  // Inside the app, full screen is the window's own (asked of the app), so
+  // Esc stays the page's: it closes a menu first, then leaves full screen.
+  const winFs = (() => { try { return EMBED && parent.tn && parent.tn.setFullScreen ? parent.tn : null; } catch { return null; } })();
+  // Whether the page put the window in full screen (its button, ⌃⌘F) — then
+  // Esc takes it out again. One made with the green button is the Mac's
+  // own, and Esc leaves that alone, as everywhere on a Mac.
+  let fsOwn = false;
+  if (winFs && winFs.onFullScreen) {
+    const off = winFs.onFullScreen((on) => { if (!on) fsOwn = false; if (on !== inFs()) { if (on) setSide(false); paintFs(on); } });
+    window.addEventListener('pagehide', () => { try { off(); } catch {} });
+    // Opened in a window that is already full screen: the layout to match.
+    if (winFs.isFullScreen) Promise.resolve(winFs.isFullScreen()).then((on) => { if (on && !inFs()) { setSide(false); paintFs(true); } }).catch(() => {});
+  }
   function setFs(want) {
     if (want) setSide(false);
+    if (winFs) {
+      fsOwn = want;
+      try { winFs.setFullScreen(want); } catch {}
+      paintFs(want);
+      if (editor) editor.focus();
+      return;
+    }
     const el = document.documentElement;
     // Asked for, not awaited; the layout follows straight away either way,
     // even when asking throws.
@@ -1820,13 +2281,18 @@
   // — unless it has something nearer to close: a menu, the Aa panel, the
   // find bar, or a field of its own (the title, a comment being written),
   // where it means "never mind".
+  // It runs after everything else has had the Esc: the editor's popups (the
+  // / menu, suggestions, find), the modules' (a link's chip, the word
+  // count) and its own selection take it first, and only an Esc nobody used
+  // leaves full screen.
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !inFs() || !menu.hidden || !$('aaPop').hidden) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || !inFs() || !menu.hidden || !$('aaPop').hidden) return;
+    if (winFs && !fsOwn) return;
     const t = e.target, inEditor = t.closest && t.closest('.monaco-editor');
     if (!inEditor && t.closest && t.closest('input, textarea, select')) return;
-    if (document.querySelector('.monaco-editor .find-widget.visible')) return;
+    if (document.querySelector('.monaco-editor .find-widget.visible, .suggest-widget.visible')) return;
     setFs(false);
-  }, true);
+  });
 
   // Shortcuts that work wherever focus is on the page. Inside the editor
   // Monaco has them too (below), so they win over its own bindings.
@@ -2199,6 +2665,36 @@
     }
     return spans;
   }
+  // Code, and everything else whose characters are not prose: link and
+  // picture addresses, [[note names]], maths, %% comments %%, tags, the
+  // properties at the top. An == or ~~ in there is part of an address or a
+  // name, not a highlight, and taking it out would break the link.
+  const OPAQUE = new Set(['code', 'image', 'wikilink', 'embed', 'autolink', 'math', 'comment', 'html', 'tag', 'footref', 'footinline', 'blockid', 'escape']);
+  const PROSE_LINES = new Set(['blank', 'para', 'heading', 'list', 'quote', 'table', 'footdef']);
+  function opaqueSpans(text) {
+    const spans = codeSpans(text);
+    const C = window.MdCore;
+    if (!C || !C.scan || !C.inline || /\r/.test(text)) return spans;
+    try {
+      const sc = C.scan(text), L = sc.lines;
+      const lines = (a, b) => { if (L[a - 1] && L[b - 1]) spans.push([L[a - 1].offset, L[b - 1].offset + L[b - 1].text.length]); };
+      if (sc.frontmatter) lines(sc.frontmatter.start, sc.frontmatter.end);
+      (sc.comments || []).forEach((c) => lines(c.start, c.end));
+      (sc.mathBlocks || []).forEach((m) => lines(m.start, m.end));
+      L.forEach((li, i) => {
+        if (!li || typeof li.offset !== 'number') return;
+        // Not prose at all (code, maths, HTML, a divider…), or a line set
+        // four spaces in after a blank one (code, the old way): left whole.
+        const indented = li.kind === 'para' && /^( {4}|\t)/.test(li.text) && (i === 0 || !L[i - 1] || L[i - 1].kind === 'blank');
+        if (!PROSE_LINES.has(li.kind) || indented) { spans.push([li.offset, li.offset + li.text.length]); return; }
+        C.inline(li.text).forEach((sp) => {
+          if (sp.type === 'link') { if (sp.close) spans.push([li.offset + sp.close[0], li.offset + sp.close[1]]); }
+          else if (OPAQUE.has(sp.type)) spans.push([li.offset + sp.from, li.offset + sp.to]);
+        });
+      });
+    } catch (e) { console.error('[pad:tidy]', e); }
+    return spans;
+  }
   // The text with those parts turned into line breaks: the same length, so
   // every offset still holds, and no mark can be found in them or across them.
   const blank = (text, spans) => {
@@ -2214,7 +2710,7 @@
     if (!d || typeof d.content !== 'string' || !PROSE.has(d.language || 'markdown')) return null;
     const text = d.content;
     if (!text.includes('==') && !text.includes('~~')) return null;
-    const flat = blank(text, codeSpans(text)), found = [];
+    const flat = blank(text, opaqueSpans(text)), found = [];
     MARK_RES.forEach(([re, kind]) => {
       for (const m of flat.matchAll(re)) found.push({ start: m.index, end: m.index + m[0].length, kind });
     });
@@ -2362,6 +2858,7 @@
   // long as there is room. If even that is not enough, all but that one fold
   // to their first lines (.tight).
   let cardsRaf = 0;
+  Pad.on('blocks', () => layoutCards());
   function layoutCards() {
     cancelAnimationFrame(cardsRaf);
     cardsRaf = requestAnimationFrame(() => {
@@ -2384,7 +2881,10 @@
         if (!c || c.gone) return null;
         const id = cmDeco.get(c.id), r = id && model.getDecorationRange(id);
         const p = r ? r.getStartPosition() : model.getPositionAt(c.start);
-        return off + editor.getTopForPosition(p.lineNumber, p.column) - st;
+        // Words inside a table (or maths, a diagram) shown rendered: where the
+        // rendering draws them, not the line above it.
+        const top = window.PadLive && PadLive.topFor ? PadLive.topFor(p.lineNumber, p.column) : editor.getTopForPosition(p.lineNumber, p.column);
+        return off + top - st;
       });
       const measure = () => cards.map((el, n) => ({ el, y: ys[n], h: el.offsetHeight, on: el.dataset.cid === focus }));
       cards.forEach((el) => el.classList.remove('tight'));
@@ -2659,6 +3159,17 @@
     try { r = await api('GET', '/api/documents/' + encodeURIComponent(id)); } catch { return; }
     // Anything saved meanwhile, and this look may be from before it.
     if (seq !== openSeq || busy() || doc.id !== id || written !== w) return;
+    // Removed elsewhere, with nothing here waiting to be saved: the page
+    // keeps the words as a note not yet saved — type, and they are kept.
+    if (r.code === 404) {
+      pendingTitle = titleTouched ? doc.title : '';
+      newDocFolder = doc.folder || '';
+      doc = null;
+      history.replaceState(null, '', location.pathname + location.search);
+      status('Removed elsewhere — type to keep a copy', 'new');
+      paintTitle(); loadList();
+      return;
+    }
     if (r.code !== 200) return;
     const d = r.body.document;
     if (d.version === doc.version) {
@@ -2687,8 +3198,8 @@
       try { quietly(fetch('/api/documents/' + doc.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true })); } catch {}
     };
     if (dirty) {
-      const content = editor.getValue(), patch = { content, baseVersion: doc.version };
-      if (!titleTouched && content.trim() && firstLine(content) !== doc.title) patch.title = firstLine(content);
+      const content = editor.getValue(), patch = { content, baseVersion: doc.version, autosave: true };
+      if (!titleTouched && content.trim() && nameFor(content, doc.id) !== doc.title) patch.title = nameFor(content, doc.id);
       send(JSON.stringify(patch));
     }
     const marks = JSON.stringify({ comments: commentsForSave(), highlights: highlightsForSave() });
@@ -2747,6 +3258,12 @@
       // theme can calm, and were the loudest thing on a light page.
       bracketPairColorization: { enabled: false },
       accessibilitySupport: 'auto',
+      // Popups (the / menu, suggestions, hovers) may reach past the editor's
+      // box — above it, over the title — instead of being cut off by it.
+      fixedOverflowWidgets: true,
+      // Line breaks from Pages and the like (U+2028 and friends) are kept as
+      // they are — never a prompt whose OK deletes them and joins the lines.
+      unusualLineTerminators: 'off',
     }, modeOptions()));
     new ResizeObserver(relayout).observe($('editor'));
     relayout();
@@ -2852,9 +3369,37 @@
     editor.addCommand(K.CtrlCmd | C.KeyS, () => { clearTimeout(timer); save(); });
     editor.addCommand(K.CtrlCmd | C.KeyZ, smartUndo);
     editor.addCommand(K.CtrlCmd | K.Shift | C.KeyZ, smartRedo);
+    // The right-click menu lives in Monaco's own shadow root, out of reach of
+    // this page's styles: it gets a small sheet of its own there, so it is
+    // rounded and outlined like the app's other menus.
+    const MENU_CSS = '.monaco-menu-container{border-radius:12px!important;overflow:hidden;border:1px solid var(--vscode-menu-border);'
+      + 'box-shadow:0 2px 6px rgb(0 0 0 / .06),0 12px 32px var(--vscode-widget-shadow)!important}'
+      + '.monaco-menu .monaco-action-bar.vertical{padding:4px 0}'
+      + '.monaco-menu .monaco-action-bar.vertical .action-menu-item{border-radius:6px;margin:0 4px}'
+      + '.monaco-menu .monaco-action-bar.vertical .action-label.separator{border-bottom-color:var(--vscode-menu-separatorBackground)!important;margin:4px 10px}';
+    const styleMenus = () => document.querySelectorAll('.shadow-root-host').forEach((h) => {
+      if (!h.shadowRoot || h.shadowRoot.querySelector('style[data-pad]')) return;
+      const st = document.createElement('style');
+      st.dataset.pad = '1'; st.textContent = MENU_CSS;
+      h.shadowRoot.appendChild(st);
+    });
+    new MutationObserver(styleMenus).observe(document.body, { childList: true, subtree: true });
+    // The modules: their context keys, their commands, and their start.
+    mdKey = editor.createContextKey('tnMd', $('lang').value === 'markdown');
+    proseKey = editor.createContextKey('tnProse', isProse());
+    commands.forEach(bindCommand);
+    const waiting = hooks.ready || [];
+    hooks.ready = [];
+    waiting.forEach((fn) => { try { fn(Pad); } catch (e) { console.error('[pad:ready]', e); } });
+    editor.updateOptions(modeOptions());
     openFromHash();
   });
 })();
 </script>
+<!-- Each registers with Pad.ready() and starts once the editor exists. -->
+<script src="/editor/live.js"></script>
+<script src="/editor/edit.js"></script>
+<script src="/editor/views.js"></script>
+<script src="/editor/spell.js"></script>
 </body>
 </html>

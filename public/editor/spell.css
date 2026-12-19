@@ -1,0 +1,18 @@
+/* Spelling (public/editor/spell.js). A soft wavy line under words the
+   dictionary does not know: the theme's "bad" colour, faded, under the
+   words rather than through them.
+   The scope is in :where() so this rule weighs as little as a class: any
+   line the text already has (a strike mark, a done task, a link) keeps it,
+   rather than being swapped for the wave. */
+:where(#editor .monaco-editor) .sp-bad {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: color-mix(in srgb, var(--bad) 70%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-skip-ink: none;
+}
+
+/* The spelling menu (the pad's .menu): suggestions first, a touch bolder,
+   as in Google Docs. */
+.menu button.sp-sugg { font-weight: 600; }

@@ -1,0 +1,349 @@
+/*
+ * live — how a Markdown note looks while you write it (Live Preview).
+ *
+ * Everything is scoped under #editor .monaco-editor: Monaco's own
+ * stylesheet is loaded after this one. Colours are the theme's variables,
+ * so every theme, light or dark, gets the same calm page. Classes on the
+ * text are Monaco inline decorations; .view-overlays ones are whole-line
+ * backgrounds; .lp-zone ones are the view zones under a line.
+ */
+
+/* ---- the fold gutter sits in the margin, so the words stay level with the
+   title (its width is Monaco's contentLeft, set by live.js) ---- */
+body.prose #editor.lp-gut { flex-basis: calc(var(--col) + var(--lp-gut, 0px)); margin-left: calc(-1 * var(--lp-gut, 0px)); }
+#editor.lp-gut .monaco-editor .margin { background: transparent; }
+#editor.lp-gut .monaco-editor .cldr.codicon { color: var(--side-muted); }
+#editor.lp-gut .monaco-editor .inline-folded::after { color: var(--side-muted); background: var(--btn); border-radius: 6px;
+  padding: 0 .45em; margin-left: .4em; font-size: .85em; }
+/* A callout that folds has its own chevron by its title: Monaco's in the
+   gutter and its … after a folded line are not shown there too. */
+#editor .monaco-editor .margin-view-overlays > div:has(> .lp-nofold) > .codicon { display: none; }
+#editor .monaco-editor .lp-co-fold ~ .inline-folded { display: none; }
+
+/* ---- syntax: hidden, or faded on the line you are on ---- */
+#editor .monaco-editor .lp-mk { color: var(--side-muted) !important; font-size: .86em; font-weight: 400; font-style: normal;
+  text-decoration: none; background: none; }
+#editor .monaco-editor .lp-mk-t { color: var(--side-muted) !important; }
+#editor .monaco-editor .lp-hide { font-size: 0 !important; letter-spacing: 0 !important; padding: 0 !important; border: 0 !important; }
+
+/* ---- headings: the text colour, sized, weighted ---- */
+#editor .monaco-editor .lp-h { color: var(--side-text) !important; font-weight: 680; letter-spacing: -.005em; }
+#editor .monaco-editor .lp-h1 { font-size: 1.75em; font-weight: 700; letter-spacing: -.02em; }
+#editor .monaco-editor .lp-h2 { font-size: 1.45em; letter-spacing: -.015em; }
+#editor .monaco-editor .lp-h3 { font-size: 1.25em; }
+#editor .monaco-editor .lp-h4 { font-size: 1.1em; }
+#editor .monaco-editor .lp-h5 { font-size: 1em; }
+#editor .monaco-editor .lp-h6 { font-size: .95em; color: var(--muted-hi, var(--side-muted)) !important; }
+#editor .monaco-editor .lp-hm { color: var(--side-muted) !important; font-weight: 500; }
+
+/* ---- inline ---- */
+#editor .monaco-editor .lp-b { font-weight: 700; }
+#editor .monaco-editor .lp-i { font-style: italic; }
+#editor .monaco-editor .lp-s { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--side-muted) !important;
+  text-decoration-color: var(--side-muted); }
+#editor .monaco-editor .lp-hlb { border-radius: 3px;
+  background: linear-gradient(180deg, transparent 32%, var(--hl) 32%, var(--hl) 94%, transparent 94%); }
+#editor .monaco-editor .lp-u { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+/* Raised and lowered by position, not vertical-align, which would push the
+   whole line's text down in Monaco's fixed-height line. */
+#editor .monaco-editor .lp-sup { font-size: .72em; position: relative; top: -.55em; }
+#editor .monaco-editor .lp-sub { font-size: .72em; position: relative; top: .3em; }
+#editor .monaco-editor .lp-kbd { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .8em;
+  padding: .05em .4em; margin: 0 .05em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px;
+  background: var(--field); color: var(--side-text) !important; }
+#editor .monaco-editor .lp-code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .86em;
+  padding: .12em .32em; border-radius: 6px; color: var(--side-text) !important;
+  background: color-mix(in srgb, var(--btn) 88%, var(--main)); }
+#editor .monaco-editor .lp-code-t { border-radius: 4px; background: color-mix(in srgb, var(--btn) 88%, var(--main)); }
+#editor .monaco-editor .lp-a { color: var(--link) !important; text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent); }
+#editor .monaco-editor .lp-wiki { color: var(--link) !important; }
+#editor .monaco-editor .lp-miss { color: var(--side-muted) !important; text-decoration: underline dashed; text-underline-offset: 3px;
+  text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--side-muted) 70%, transparent); }
+#editor .monaco-editor .lp-tag { padding: .06em .42em; border-radius: 6px; font-size: .9em;
+  background: var(--accent-tint); color: var(--accent-text) !important; }
+#editor .monaco-editor .lp-tag-t { color: var(--accent-text) !important; }
+#editor .monaco-editor .lp-fn { font-size: .7em; font-weight: 650; position: relative; top: -.65em; color: var(--link) !important; }
+#editor .monaco-editor .lp-fni { font-size: .86em; color: var(--side-muted) !important; }
+#editor .monaco-editor .lp-math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", "Times New Roman", serif;
+  font-style: italic; color: var(--side-text) !important; background: color-mix(in srgb, var(--btn) 70%, transparent); }
+#editor .monaco-editor .lp-cmt { color: var(--side-muted) !important; font-size: .86em; font-style: normal; }
+#editor .monaco-editor .lp-bid { color: var(--side-muted) !important; font-size: .78em; }
+#editor .monaco-editor .lp-fdef { color: var(--side-muted) !important; font-size: .86em; }
+/* The source of a picture or embed shown under its line: small, quiet. */
+#editor .monaco-editor .lp-msrc { color: var(--side-muted) !important; font-size: .78em; font-style: normal; font-weight: 400; }
+#editor .monaco-editor .lp-mathsrc { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .82em; }
+/* Holding ⌘: the words you can follow say so. */
+#editor.lp-meta .monaco-editor :is(.lp-a, .lp-wiki, .lp-tag, .lp-fn, .lp-msrc, .lp-tbl a) { cursor: pointer; text-decoration: underline;
+  text-decoration-color: currentColor; }
+
+/* ---- lists: bullets, quiet numbers, drawn checkboxes ----
+   The marker, the space after it and the indent are each drawn exactly
+   --lp-u wide (a whole number of the body's spaces, set by live.js), so a
+   list's text lines up with the indented lines under it, and Monaco, which
+   indents wrapped rows by whole spaces, hangs them right under the text. */
+#editor .monaco-editor :is(.lp-ind, .lp-bul, .lp-qpre, .lp-tmk) { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  letter-spacing: calc(var(--lp-u, 1ch) - 1ch); }
+#editor .monaco-editor .lp-tmk { color: var(--side-muted) !important; font-weight: 400; font-style: normal; text-decoration: none; }
+#editor .monaco-editor .lp-bul { position: relative; color: transparent !important; }
+#editor .monaco-editor .lp-bul::before { content: '•'; position: absolute; left: -.2em; right: -.2em; text-align: center;
+  color: color-mix(in srgb, var(--link) 55%, var(--side-muted)); font-size: 1.15em; line-height: inherit; }
+#editor .monaco-editor .lp-bul2::before { content: '◦'; font-size: 1.2em; font-weight: 700; }
+#editor .monaco-editor .lp-bul3::before { content: '▪'; font-size: .8em; }
+/* Numbers: the note's own font in even figures, the bullets' colour. */
+#editor .monaco-editor .lp-num { font-size: .92em; font-weight: 400 !important; font-style: normal; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--link) 55%, var(--side-muted)) !important; letter-spacing: var(--lp-ls-num, 0px); }
+#editor .monaco-editor .lp-nump { letter-spacing: var(--lp-ls-dot, 0px); }
+#editor .monaco-editor .lp-nump-p { letter-spacing: var(--lp-ls-par, 0px); }
+#editor .monaco-editor .lp-cbr { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .64em;
+  color: transparent !important; cursor: pointer; letter-spacing: calc(var(--lp-wcbx, 2.4ch) - 1ch); }
+/* Measures the characters above for live.js (never seen). */
+#editor .monaco-editor .lp-probe { position: absolute; top: 0; left: 0; visibility: hidden; white-space: pre; pointer-events: none; }
+#editor .monaco-editor .lp-probe > span { letter-spacing: 0 !important; }
+#editor .monaco-editor .lp-cbx { position: relative; }
+#editor .monaco-editor .lp-cbx::before, #editor .monaco-editor .lp-cbx::after { content: ''; position: absolute; left: 0;
+  top: calc(50% - .16em); width: calc(var(--lp-fs, 16px) * .94); height: calc(var(--lp-fs, 16px) * .94);
+  transform: translateY(-50%); box-sizing: border-box; border-radius: 5px; }
+#editor .monaco-editor .lp-cbx::before { border: 1.5px solid color-mix(in srgb, var(--side-muted) 75%, transparent);
+  background: var(--main); transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+#editor .monaco-editor .lp-cbx:hover::before { border-color: var(--link); }
+#editor .monaco-editor .lp-cbx-on::before, #editor .monaco-editor .lp-cbx-dash::before, #editor .monaco-editor .lp-cbx-half::before {
+  background: var(--link); border-color: var(--link); }
+#editor .monaco-editor .lp-cbx-half::before { background: linear-gradient(90deg, var(--link) 50%, var(--main) 50%); }
+#editor .monaco-editor :is(.lp-cbx-on, .lp-cbx-dash)::after { background: var(--on-accent, #fff);
+  -webkit-mask: var(--lp-tick) center / 78% no-repeat; mask: var(--lp-tick) center / 78% no-repeat; }
+#editor .monaco-editor .lp-cbx-on { --lp-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-cbx-dash { --lp-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-done { text-decoration: line-through; text-decoration-thickness: 1px;
+  text-decoration-color: var(--side-muted); color: var(--side-muted) !important; }
+
+/* ---- quotes: a soft bar where the > was; nested ones get one more ---- */
+#editor .monaco-editor .lp-qpre { color: transparent !important; }
+#editor .monaco-editor .lp-qpre-on { color: var(--side-muted) !important; }
+#editor .monaco-editor .view-overlays .lp-q { --bar: color-mix(in srgb, var(--link) 32%, var(--line)); font-size: var(--lp-fs, 16px);
+  background: linear-gradient(var(--bar), var(--bar)) .2em 0 / 3px 100% no-repeat; }
+/* One bar per >, where each "> " is drawn (two --lp-u steps). */
+#editor .monaco-editor .view-overlays .lp-q2 { background:
+  linear-gradient(var(--bar), var(--bar)) .2em 0 / 3px 100% no-repeat,
+  linear-gradient(var(--bar), var(--bar)) calc(2 * var(--lp-u, .6em) + .2em) 0 / 3px 100% no-repeat; }
+#editor .monaco-editor .view-overlays :is(.lp-q3, .lp-q4) { background:
+  linear-gradient(var(--bar), var(--bar)) .2em 0 / 3px 100% no-repeat,
+  linear-gradient(var(--bar), var(--bar)) calc(2 * var(--lp-u, .6em) + .2em) 0 / 3px 100% no-repeat,
+  linear-gradient(var(--bar), var(--bar)) calc(4 * var(--lp-u, .6em) + .2em) 0 / 3px 100% no-repeat; }
+
+/* ---- callouts: a tinted box, an icon, a title ---- */
+#editor .monaco-editor :is(.lp-co-note, .lp-co-info, .lp-co-todo) { --c: var(--link); }
+#editor .monaco-editor .lp-co-abstract { --c: color-mix(in srgb, var(--ok) 45%, var(--link)); }
+#editor .monaco-editor .lp-co-tip { --c: color-mix(in srgb, var(--ok) 62%, var(--link)); }
+#editor .monaco-editor .lp-co-success { --c: var(--ok); }
+#editor .monaco-editor :is(.lp-co-question, .lp-co-warning) { --c: var(--warn); }
+#editor .monaco-editor :is(.lp-co-failure, .lp-co-danger, .lp-co-bug) { --c: var(--bad); }
+#editor .monaco-editor .lp-co-example { --c: color-mix(in srgb, var(--link) 55%, var(--bad)); }
+#editor .monaco-editor .lp-co-quote { --c: var(--side-muted); }
+#editor .monaco-editor .view-overlays .lp-co, #editor .monaco-editor .lp-cap { background: color-mix(in srgb, var(--c) 9%, var(--main)); }
+html[data-mode="dark"] #editor .monaco-editor :is(.view-overlays .lp-co, .lp-cap) { background: color-mix(in srgb, var(--c) 13%, var(--main)); }
+#editor .monaco-editor .lp-cap-t { border-radius: 10px 10px 0 0; }
+#editor .monaco-editor .lp-cap-b { border-radius: 0 0 10px 10px; }
+#editor .monaco-editor .lp-co-title { color: color-mix(in srgb, var(--c) 72%, var(--side-text)) !important; font-weight: 650; }
+#editor .monaco-editor .lp-co-ic { position: relative; margin-right: var(--lp-sp, .25em); }
+#editor .monaco-editor .lp-co-ic::before { content: ''; position: absolute; left: .02em; top: 50%; width: 1.02em; height: 1.02em;
+  transform: translateY(-52%); background: var(--c); -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+#editor .monaco-editor .lp-co-fold { cursor: pointer; background-color: var(--side-muted);
+  -webkit-mask: var(--chev) center / .85em no-repeat; mask: var(--chev) center / .85em no-repeat;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-folded { --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-fold:hover { background-color: var(--side-text); }
+#editor .monaco-editor .lp-co-ic.lp-co-note { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-abstract { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-info { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-todo { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-tip { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-success { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-question { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-warning { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3ZM12 9v4M12 17h.01'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-failure { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-danger { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-bug { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='6' width='8' height='14' rx='4'/%3E%3Cpath d='m19 7-3 2M5 7l3 2M19 19l-3-2M5 19l3-2M20 13h-4M4 13h4M10 4l1 2M14 4l-1 2'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-example { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E"); }
+#editor .monaco-editor .lp-co-ic.lp-co-quote { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M4 18h4l2-5V6H4v7h3zm10 0h4l2-5V6h-6v7h3z'/%3E%3C/svg%3E"); }
+
+/* ---- code blocks: a soft block, a little label, Copy on hover ---- */
+#editor .monaco-editor .view-overlays .lp-cb { background: color-mix(in srgb, var(--btn) 62%, var(--main)); }
+html[data-mode="dark"] #editor .monaco-editor .view-overlays .lp-cb { background: color-mix(in srgb, var(--btn) 70%, var(--main)); }
+#editor .monaco-editor .view-overlays .lp-cb-top { border-radius: 10px 10px 0 0; }
+#editor .monaco-editor .view-overlays .lp-cb-bot { border-radius: 0 0 10px 10px; }
+#editor .monaco-editor .view-overlays .lp-cb-top.lp-cb-bot { border-radius: 10px; }
+#editor .monaco-editor .lp-cf { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .86em; }
+#editor .monaco-editor .lp-fmk { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .78em;
+  color: var(--side-muted) !important; font-style: normal; font-weight: 400; }
+/* The inset at the start of a code or properties line: the padding of a
+   zero-width character, so the caret at column 1 sits by the code. */
+#editor .monaco-editor .lp-pad { padding-left: .82em; }
+#editor .monaco-editor .lp-codebar { display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+  height: calc(var(--lp-lh, 28px) * .8); padding-right: 6px; box-sizing: border-box; pointer-events: none; }
+#editor .monaco-editor .lp-lang { font: 500 11.5px/1 var(--ui); color: var(--side-muted); letter-spacing: .02em; padding: 0 4px; }
+#editor .monaco-editor .lp-copy { pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px;
+  border: 0; border-radius: 6px; background: none; color: var(--side-muted); font: 600 12px/1 var(--ui); cursor: pointer;
+  opacity: 0; transition: opacity 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out; }
+#editor .monaco-editor .lp-copy svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9;
+  stroke-linecap: round; stroke-linejoin: round; }
+#editor .monaco-editor .lp-hot .lp-copy, #editor .monaco-editor .lp-copy:focus-visible, #editor .monaco-editor .lp-codebar:hover .lp-copy { opacity: 1; }
+#editor .monaco-editor .lp-copy:hover { background: var(--hover); color: var(--side-text); }
+#editor .monaco-editor .lp-copy.lp-done-btn { color: var(--ok); }
+
+/* ---- rules, tables, properties, comments ---- */
+#editor .monaco-editor .view-overlays .lp-hr { background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+#editor .monaco-editor .lp-tb { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .86em;
+  color: var(--side-text) !important; }
+#editor .monaco-editor .lp-th { font-weight: 650; }
+#editor .monaco-editor .lp-tsep { color: color-mix(in srgb, var(--side-muted) 55%, transparent) !important; }
+#editor .monaco-editor .lp-pipe { color: color-mix(in srgb, var(--side-muted) 70%, transparent) !important; font-weight: 400; }
+#editor .monaco-editor .view-overlays .lp-fm { background: color-mix(in srgb, var(--btn) 38%, var(--main)); }
+#editor .monaco-editor .view-overlays .lp-fm-top { border-radius: 10px 10px 0 0; }
+#editor .monaco-editor .view-overlays .lp-fm-bot { border-radius: 0 0 10px 10px; }
+#editor .monaco-editor .lp-fm-label { font-family: var(--ui); font-size: .72em; font-weight: 600; color: var(--side-muted) !important;
+  letter-spacing: .02em; }
+#editor .monaco-editor .lp-fkey { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: .8em;
+  color: var(--side-muted) !important; }
+#editor .monaco-editor .lp-fval { font-size: .88em; color: var(--muted-hi, var(--side-muted)) !important; }
+
+/* ---- under a line: pictures, embedded notes, diagrams, math ---- */
+/* Monaco stacks its text layer over the zones; zones only sit in the gaps
+   between lines, so lifting them makes their buttons and handles reachable.
+   Content widgets (the link chip, code labels) stay above them. */
+#editor.lp-live .monaco-editor .view-zones { z-index: 1; }
+#editor.lp-live .monaco-editor .contentWidgets { z-index: 2; }
+#editor .monaco-editor .lp-zone { box-sizing: border-box; }
+#editor .monaco-editor .lp-zin { box-sizing: border-box; max-width: var(--lp-colw, 100%); padding: 6px 0; }
+#editor .monaco-editor .lp-zone-cap .lp-zin { padding: 0; }
+#editor .monaco-editor .lp-fig { position: relative; display: inline-block; vertical-align: top; max-width: 100%; margin: 0 8px 0 0; }
+#editor .monaco-editor .lp-img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+#editor .monaco-editor .lp-grip { position: absolute; right: 6px; bottom: 6px; width: 16px; height: 16px; border-radius: 5px; cursor: nwse-resize;
+  background: color-mix(in srgb, var(--field) 88%, transparent) no-repeat center / 10px 10px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%238a8580' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M9 3 3 9M9 6.5 6.5 9'/%3E%3C/svg%3E");
+  box-shadow: var(--shadow-sm); opacity: 0; transition: opacity 120ms ease-out; }
+#editor .monaco-editor .lp-fig:hover .lp-grip, #editor .monaco-editor .lp-sizing .lp-grip { opacity: 1; }
+#editor .monaco-editor .lp-sizing { cursor: nwse-resize; }
+#editor .monaco-editor .lp-zmsg { font: 13px/1.5 var(--ui); color: var(--side-muted); }
+#editor .monaco-editor .lp-zerr { white-space: pre-wrap; }
+#editor .monaco-editor .lp-zbtn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 0; border-radius: 7px;
+  background: none; color: var(--side-muted); font: 600 12.5px/1 var(--ui); cursor: pointer; white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out; }
+#editor .monaco-editor .lp-zbtn:hover { background: var(--hover); color: var(--side-text); }
+#editor .monaco-editor :is(.lp-zbtn, .lp-emb-title) svg { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#editor .monaco-editor .lp-emb { border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 10px 14px;
+  background: color-mix(in srgb, var(--btn) 22%, var(--main)); }
+#editor .monaco-editor .lp-emb-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+#editor .monaco-editor .lp-emb-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; font: 600 13px/1.4 var(--ui); color: var(--side-muted); }
+#editor .monaco-editor .lp-emb-sub { font-weight: 500; }
+#editor .monaco-editor .lp-emb-body { max-height: 320px; overflow: hidden; padding-right: 6px;
+  font: calc(var(--lp-fs, 16px) * .92)/1.6 var(--writing); color: var(--side-text); white-space: normal; user-select: text; }
+#editor .monaco-editor .lp-emb-body.lp-clip { -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+#editor .monaco-editor .lp-emb-body > :first-child { margin-top: 0; }
+#editor .monaco-editor .lp-emb-body > :last-child { margin-bottom: 0; }
+#editor .monaco-editor .lp-emb-body :is(p, ul, ol, blockquote, pre, table, .md-callout, .md-table) { margin: .45em 0; }
+#editor .monaco-editor .lp-emb-body :is(h1, h2, h3, h4, h5, h6) { margin: .6em 0 .3em; line-height: 1.3; font-weight: 680; color: var(--side-text); }
+#editor .monaco-editor .lp-emb-body h1 { font-size: 1.4em; }
+#editor .monaco-editor .lp-emb-body h2 { font-size: 1.25em; }
+#editor .monaco-editor .lp-emb-body h3 { font-size: 1.1em; }
+#editor .monaco-editor .lp-emb-body :is(h4, h5, h6) { font-size: 1em; }
+#editor .monaco-editor .lp-emb-body :is(ul, ol) { padding-left: 1.4em; }
+#editor .monaco-editor .lp-emb-body li.md-task { list-style: none; }
+#editor .monaco-editor .lp-emb-body li.md-task > input { margin: 0 .45em 0 -1.25em; vertical-align: -.1em; accent-color: var(--link); }
+#editor .monaco-editor .lp-emb-body li.md-done { color: var(--side-muted); text-decoration: line-through; }
+#editor .monaco-editor .lp-emb-body blockquote { padding-left: .8em; border-left: 3px solid color-mix(in srgb, var(--link) 32%, var(--line)); color: var(--side-text); }
+#editor .monaco-editor .lp-emb-body a { color: var(--link); text-decoration: none; cursor: pointer; }
+#editor .monaco-editor .lp-emb-body a.missing { color: var(--side-muted); text-decoration: underline dashed; }
+#editor .monaco-editor .lp-emb-body .md-tag { padding: 0 .35em; border-radius: 6px; background: var(--accent-tint); color: var(--accent-text); }
+#editor .monaco-editor .lp-emb-body code { font: .86em ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; padding: .1em .3em;
+  border-radius: 6px; background: color-mix(in srgb, var(--btn) 88%, var(--main)); }
+#editor .monaco-editor .lp-emb-body pre { padding: 8px 12px; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--btn) 62%, var(--main)); }
+#editor .monaco-editor .lp-emb-body pre code { padding: 0; background: none; }
+#editor .monaco-editor .lp-emb-body .md-callout { padding: 6px 12px; border-radius: 8px; background: color-mix(in srgb, var(--link) 9%, var(--main)); }
+#editor .monaco-editor .lp-emb-body .md-callout-title { font-weight: 650; }
+#editor .monaco-editor .lp-emb-body table { border-collapse: collapse; font-size: .92em; }
+#editor .monaco-editor .lp-emb-body :is(th, td) { border: 1px solid var(--line); padding: 2px 8px; }
+#editor .monaco-editor .lp-emb-body img { max-width: 100%; border-radius: 8px; }
+#editor .monaco-editor .lp-emb-body mark { background: var(--hl); color: inherit; border-radius: 3px; }
+#editor .monaco-editor .lp-emb-body hr { border: 0; border-top: 1px solid var(--line); }
+#editor .monaco-editor .lp-emb-body .md-footnotes { font-size: .88em; color: var(--side-muted); }
+#editor .monaco-editor .lp-emb-miss { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px dashed var(--line);
+  border-radius: 10px; font: 13px/1.4 var(--ui); color: var(--side-muted); }
+/* A table shown in place of its source: the reading view's look. */
+#editor .monaco-editor .lp-zone-rip { cursor: text; }
+/* A block shown in place of its source that a selection runs right across
+   is tinted as the selection is: it is copied, cut or typed over with it. */
+#editor .monaco-editor .lp-zone-sel .lp-zin { position: relative; }
+#editor .monaco-editor .lp-zone-sel .lp-zin::after { content: ''; position: absolute; inset: 0; border-radius: 8px; pointer-events: none;
+  background: var(--vscode-editor-inactiveSelectionBackground, color-mix(in srgb, var(--link) 24%, transparent)); opacity: .55; }
+#editor .monaco-editor.focused .lp-zone-sel .lp-zin::after {
+  background: var(--vscode-editor-selectionBackground, color-mix(in srgb, var(--link) 24%, transparent)); }
+#editor .monaco-editor .lp-tbl { font: calc(var(--lp-fs, 16px) * .94)/1.5 var(--writing); color: var(--side-text); white-space: normal; }
+#editor .monaco-editor .lp-tbl .md-table { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px;
+  scrollbar-width: thin; }
+#editor .monaco-editor .lp-tbl table { border-collapse: collapse; min-width: 100%; }
+#editor .monaco-editor .lp-tbl :is(th, td) { padding: .45em .85em; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
+  vertical-align: top; overflow-wrap: break-word; }
+#editor .monaco-editor .lp-tbl :is(th, td):last-child { border-right: 0; }
+#editor .monaco-editor .lp-tbl tbody tr:last-child td { border-bottom: 0; }
+#editor .monaco-editor .lp-tbl th { font-weight: 650; background: color-mix(in srgb, var(--btn) 55%, var(--main)); }
+#editor .monaco-editor .lp-tbl a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em;
+  text-decoration-color: color-mix(in srgb, var(--link) 40%, transparent); }
+#editor .monaco-editor .lp-tbl a.missing { color: var(--side-muted); text-decoration-style: dashed; }
+#editor .monaco-editor .lp-tbl .md-tag { padding: 0 .4em; border-radius: 6px; font-size: .88em; background: var(--accent-tint);
+  color: var(--accent-text); text-decoration: none; }
+#editor .monaco-editor .lp-tbl code { padding: .12em .38em; border-radius: 6px; background: var(--btn); color: var(--side-text);
+  font: .86em/1.4 ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; }
+#editor .monaco-editor .lp-tbl mark { color: inherit; border-radius: 3px; padding: 0 .04em;
+  background: linear-gradient(180deg, transparent 32%, var(--hl) 32%, var(--hl) 94%, transparent 94%); }
+/* Commented words, as the pad underlines them in the text (.cm-anchor). */
+#editor .monaco-editor .lp-tbl .lp-cmk { box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--link) 70%, transparent); cursor: pointer; }
+#editor .monaco-editor .lp-tbl :is(del, s) { color: var(--side-muted); text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--side-muted) 80%, transparent); }
+#editor .monaco-editor .lp-tbl kbd { padding: .05em .45em; border-radius: 6px; font: 600 .8em/1.45 var(--ui);
+  border: 1px solid var(--line); border-bottom-width: 2px; background: var(--field); }
+#editor .monaco-editor .lp-tbl :is(sup, sub) { font-size: .75em; line-height: 0; }
+#editor .monaco-editor .lp-tbl img { max-width: 100%; border-radius: 8px; vertical-align: middle; }
+#editor .monaco-editor .lp-mmd { display: flex; justify-content: center; }
+#editor .monaco-editor .lp-mmd svg { max-width: 100%; height: auto; }
+/* A diagram being typed that does not parse yet: its last drawing stays,
+   faded, with the error over it (the zone keeps its height). */
+#editor .monaco-editor .lp-zone-mermaid .lp-zin { position: relative; }
+#editor .monaco-editor .lp-mmd-old { opacity: .4; }
+#editor .monaco-editor .lp-mmd-err { position: absolute; left: 0; right: 0; top: 6px; width: fit-content; max-width: 100%; margin: 0 auto;
+  padding: 2px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-sizing: border-box;
+  background: var(--field); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-sm); }
+#editor .monaco-editor .lp-math-out { text-align: center; overflow: hidden; color: var(--side-text); font-size: calc(var(--lp-fs, 16px) * 1.04); }
+#editor .monaco-editor .lp-math-out .katex-display { margin: 0; }
+
+/* ---- the link chip (Google Docs): where a link goes, Open · Copy · Remove ---- */
+#editor .monaco-editor .lp-chip { display: flex; align-items: center; gap: 2px; margin-top: 6px; padding: 4px; white-space: nowrap;
+  background: var(--field); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); font: 13px/1 var(--ui); }
+html[data-mode="dark"] #editor .monaco-editor .lp-chip { background: var(--btn); }
+#editor .monaco-editor .lp-chip-dest { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 280px; padding: 0 8px 0 6px;
+  color: var(--side-text); }
+#editor .monaco-editor .lp-chip-dest > span { overflow: hidden; text-overflow: ellipsis; }
+#editor .monaco-editor .lp-chip button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 0;
+  border-radius: 8px; background: none; color: var(--side-muted); font: 600 13px/1 var(--ui); cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out; }
+#editor .monaco-editor .lp-chip button:hover { background: var(--hover); color: var(--side-text); }
+#editor .monaco-editor .lp-chip svg { width: 15px; height: 15px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+#editor .monaco-editor .lp-chip-dest svg { color: var(--side-muted); }
+
+/* ---- hovers on links in a note: the pad's popover look ---- */
+#editor.lp-gut .monaco-editor .monaco-resizable-hover { border: 0; background: transparent; box-shadow: none; }
+#editor.lp-gut .monaco-editor .monaco-hover { background: var(--field); color: var(--side-text); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: var(--shadow); font-family: var(--ui); overflow: hidden; }
+html[data-mode="dark"] #editor.lp-gut .monaco-editor .monaco-hover { background: var(--btn); }
+#editor.lp-gut .monaco-editor .monaco-hover .hover-row { border-color: var(--line); }
+#editor.lp-gut .monaco-editor .monaco-hover .hover-contents { padding: 8px 12px; font-size: 13px; line-height: 1.5; }
+#editor.lp-gut .monaco-editor .monaco-hover a { color: var(--link); }
+#editor.lp-gut .monaco-editor .monaco-hover code { background: var(--btn); border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #editor .monaco-editor :is(.lp-copy, .lp-grip, .lp-zbtn, .lp-chip button, .lp-cbx::before) { transition: none; }
+}

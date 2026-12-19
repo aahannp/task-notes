@@ -59,37 +59,25 @@ Learning is purple throughout. Amber stays the app's "in progress" colour, so a 
 
 <br>
 
-## A knowledge workspace, not a notes tab
+## Docs that write like Obsidian and work like Google Docs
 
-Documents are a first-class entity with their own workspace: a sidebar (pinned, recent, tags, folders, full-text search), tabs, a block editor, a markdown source view, a reading view, a resizable split, an outline, and distraction-free writing.
+The Doc tab is a writing page: your note in a calm centred column, its name above it, the list of notes in a drawer (⌘\) that slides away once you pick one. Underneath it is a plain `.md` file and a real editor (Monaco), so it never fights you on what you typed.
 
-![Documents](docs/screenshots/documents.png)
+**Markdown that looks like what it means.** Headings are big, `**bold**` is just bold, bullets are bullets and checklists are checkboxes you can click — the `#`, `*` and brackets only show on the line you are writing, the way Obsidian's Live Preview does it. Quotes get a bar, `> [!tip]` callouts get a tinted box and an icon (and fold with `[!tip]-`), code blocks get a soft box, the language and a **Copy** button, tables line up, `---` draws a line, and pictures, `$$ maths $$`, ` ```mermaid ` diagrams and `![[other notes]]` show right where they are. Prefer to see every character? **Aa → Markdown → Source**.
 
-**Writing is block-based, not markdown-typing.** A heading looks like a heading as you write it, `**` never appears on screen, `/` opens a block menu, selecting text raises a formatting bar, and blocks drag to reorder. Lists indent with Tab, Enter on an empty list item ends the list, and Backspace at the start of a block merges it into the one above.
+**Every shortcut you already know.** ⌘B ⌘I ⌘U, ⌘K for a link (paste a URL over selected words and it becomes one), ⌥⌘C for code, ⌥⌘1–6 for headings and ⌥⌘0 back to text, ⇧⌘7 ⇧⌘8 ⇧⌘9 for numbers, bullets and a checklist, ⌘L to tick a box, Tab and ⇧Tab to nest. Lists carry on when you press Enter and stop on an empty line; numbers renumber themselves; Tab walks a table and Enter adds a row. ⌘/ lists them all.
 
-Every block has its own actions on the handle beside it — turn into, duplicate, move, delete — which is also the only way to remove a diagram, since one showing its picture has no text in it to put a caret in. The gutter appears on focus as well as on hover, the block menu is a real listbox that reports its selection, every control is labelled, and there is one visible focus ring throughout, so the editor is usable without a mouse.
+**Insert anything.** Type `/` for a menu of everything — tables, code blocks, callouts, maths, diagrams, images, footnotes, a table of contents, today's date, a template. `[[` links to another note (⌘-click to go there, hover to peek), `![[` embeds one, `@today` puts in a date, `:` + a word finds an emoji. The **Insert** and **Format** buttons hold the same things for when you'd rather click.
 
-A code block carries its language as a pill you pick from a list, is syntax-highlighted as you type — re-coloured on a pause, with the caret held by character offset and left alone mid-composition so an IME is never pulled apart — and can be copied or left from its own header. Four things leave it: Escape, ⌘Enter, a blank line then Enter, or that button. If it's the last block in the document a paragraph is created below, because being unable to get back out is the worst thing an editor can do to you.
+**Pasting keeps its shape.** Copy from Google Docs or a web page and the headings, bold, lists, links and tables come in as Markdown; ⇧⌘V pastes plain. Paste or drop a picture and it is stored with the note. Copying out goes the other way: it pastes formatted into Docs, Mail or Slack.
 
-**Diagrams render where you write them.** Set a code block's language to `mermaid` and it becomes the drawing — flowcharts, sequence diagrams, the rest — in a hand-drawn style, themed to match the app rather than dropped in as a foreign white rectangle. Toggle to **Source** to edit it, Escape to go back. The fence stays an ordinary ```mermaid block in the markdown, so the diagram is still just text in your file, and GitHub renders it too.
+**Read, find, go back.** ⌘E switches to a reading view (checkboxes still tick). The outline sits in the left margin when there's room, with the notes that link here under it. **More → Version history** (⌥⇧⌘H) keeps a version every ten minutes or so of writing, shows what changed, and puts any of them back. ⇧⌘C counts words, characters and reading time — for the selection too. ⌘O jumps to any note, ⌥⌘← and ⌥⌘→ go back and forward, and **Today's note** opens one for the day.
 
-The file on disk is still a plain `.md`. The block editor is a *view* over the markdown rather than a separate format: every edit is serialised straight back to markdown, which then goes through the same autosave, draft and conflict handling as before. Anything the editor does not model — an HTML block, an indented code block, a footnote — is carried through untouched instead of being reformatted, and the round trip is idempotent, so opening a document never rewrites it. Prefer the source? **Edit** and **Split** are still there.
+**Out and in.** Download a note as Markdown or a web page, print it or save it as a PDF (⌘P), copy it as rich text — or import a `.md`, `.txt` or `.html` file as a new note.
 
-Markdown is rendered by a small purpose-built engine — GFM tables, task lists, fenced code with syntax highlighting, blockquotes, images — with **every URL allowlisted and every value escaped**, so a pasted document can't smuggle script into the app.
+**Spelling** is checked as you write (in the app), with suggestions and *Add to dictionary* on right-click. Highlights (⇧⌘H), strikethrough (⇧⌘X) and comments (⌥⌘M) sit beside the words rather than in them, and one ⌘Z undoes text and marks alike.
 
-**`[[Wiki links]]`** are real relationships: they resolve to documents, offer to create the page when it doesn't exist yet, and produce **backlinks** on the other side.
-
-![Reading mode and backlinks](docs/screenshots/documents-read.png)
-
-**Images** paste, drop, or pick from a file dialog. They're stored on disk beside the document and served from the app — never a temporary blob URL, so they survive reload and packaging. Existing `.md` files can be imported and kept.
-
-Click one and it gets a frame, a drag corner and a small bar: four widths, three alignments. The size is written into the markdown the way Obsidian writes it — `![alt|480|center](src)` — so it is still a plain image link anywhere else, and a document that leaves this app does not leave its layout behind. Nothing writes to the file directly: the controls set attributes on the image and the ordinary harvest turns those into markdown, so drafts, undo and the source view all agree.
-
-**The editor stays out of the way.** The sidebar and the tab bar redraw only when something they show has actually moved — a title, a folder, a pin — rather than after every autosave, and the save indicator sits at a dim dot instead of flashing *Saving… Saved* over your shoulder once a second. It speaks up for the two states that matter: work not yet safe, and work that failed to save.
-
-**Rename where the name is.** Double-click a title in the tab or the sidebar and type; Enter commits, Escape reverts. **Folders fold**, with a caret and a count, and each one remembers whether it was open. Dropping a document onto a closed folder opens it, so nothing disappears into a drawer you can't see.
-
-**One document, many contexts.** A document links to a Project, a Task, a Learning item and an Idea, and shows up in each of them — the same record, never a copy. Creating a document from any of those carries the context automatically.
+Markdown is rendered by a small purpose-built engine with every URL allowlisted and every value escaped, so a note that arrives from the other laptop — or from Claude — can't smuggle script into the app.
 
 <br>
 
@@ -539,8 +527,11 @@ Nothing leaves your machine. The only outbound calls are the ones Spotify makes 
 | `C` | capture a thought |
 | `D` | day planner (day types, jump to a day) |
 | `S` | summary |
-| `/` (in a document) | block menu |
-| `⌘B` `⌘I` `⌘K` (in a document) | bold · italic · link |
+| `/` (in a doc) | insert anything — tables, code, callouts, maths, images… |
+| `⌘B` `⌘I` `⌘U` `⌘K` (in a doc) | bold · italic · underline · link |
+| `⌥⌘1`–`⌥⌘6` · `⇧⌘7` `⇧⌘8` `⇧⌘9` (in a doc) | headings · numbered, bulleted, checklist |
+| `⌘E` · `⌘O` · `⇧⌘C` (in a doc) | reading view · open a note · word count |
+| `⌘/` (in a doc) | every shortcut |
 | `⌘K` | command palette |
 | `⌘⇧Space` | global quick capture (anywhere on macOS) |
 | `←` `→` | previous / next day |

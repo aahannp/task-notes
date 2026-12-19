@@ -19,7 +19,23 @@ const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'tn-upd-'));
 const mac = process.platform === 'darwin';
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
-after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+// Every disk image this file made is let go of before its folder goes: an
+// attach the Mac reported as failed can still finish a moment later, and
+// images left attached make the next run's attaches fail.
+after(() => {
+  if (process.platform === 'darwin') {
+    try {
+      const info = require('node:child_process').execFileSync('/usr/bin/hdiutil', ['info'], { encoding: 'utf8' });
+      const real = fs.realpathSync(TMP);
+      for (const f of fs.readdirSync(TMP).filter((n) => n.endsWith('.dmg'))) {
+        for (const dev of U.devicesOf(info, path.join(TMP, f)).concat(U.devicesOf(info, path.join(real, f)))) {
+          try { require('node:child_process').execFileSync('/usr/bin/hdiutil', ['detach', dev, '-force', '-quiet']); } catch {}
+        }
+      }
+    } catch {}
+  }
+  fs.rmSync(TMP, { recursive: true, force: true });
+});
 
 // A local stand-in for GitHub: a release feed and the files it points at.
 const files = {};
@@ -192,6 +208,25 @@ test('a disk image left attached by a quit mid-update is found again', () => {
   ].join('\n');
   assert.deepStrictEqual(U.mountsOf(info, path.join(TMP, 'next.dmg')), ['/private/var/folders/x/T/tn-update-AbC']);
   assert.deepStrictEqual(U.mountsOf(info, path.join(TMP, 'other.dmg')), []);
+});
+
+test('an attach that failed but left the image attached is found, mounted or not', () => {
+  const info = [
+    'framework       : 690',
+    '================================================',
+    'image-path      : /Users/a/Downloads/Other.dmg',
+    '/dev/disk5\tGUID_partition_scheme\t',
+    '/dev/disk5s1\t41504653-0000-11AA-AA11-00306543ECAC\t/Volumes/Other',
+    '================================================',
+    'image-path      : ' + path.join(fs.realpathSync(TMP), 'next.dmg'),
+    '/dev/disk7\tGUID_partition_scheme\t',
+    '/dev/disk7s1\t7C3457EF-0000-11AA-AA11-00306543ECAC\t',
+    '================================================',
+    'image-path      : ' + path.join(TMP, 'next.dmg'),
+    '/dev/disk9\tGUID_partition_scheme\t',
+  ].join('\n');
+  assert.deepStrictEqual(U.devicesOf(info, path.join(TMP, 'next.dmg')), ['/dev/disk7', '/dev/disk9']);
+  assert.deepStrictEqual(U.devicesOf(info, path.join(TMP, 'other.dmg')), []);
 });
 
 // ---- the swap ---------------------------------------------------------------------

@@ -506,13 +506,44 @@ function readDocVersions(id) {
 }
 // Snapshot the state we are leaving behind, newest first, capped so a long-
 // lived document cannot grow its history without bound.
-function snapshotDocVersion(id, meta, content) {
+//
+// While you type, the pad saves every second or so; keeping each of those
+// would fill the history in minutes. So the pad marks those saves (autosave)
+// and one of them keeps the text it replaces only when the newest version
+// kept is at least ten minutes old — one version per stretch of writing, and
+// a history that reaches back days. Every other change always keeps what it
+// replaces: Claude's writes, "Keep mine" after a conflict, a restore from the
+// history, the app's own editors, the first save after any of those (the text
+// it replaces was someone else's). Text that is already in the history is
+// never kept twice.
+const VERSION_GAP_MS = 10 * 60 * 1000;
+const VERSIONS_KEPT = 60;
+function snapshotDocVersion(id, meta, content, opts) {
+  const o = opts || {};
   const versions = readDocVersions(id);
+  const now = Date.now(), newest = versions[0];
+  content = content || '';
+  const title = meta.title || '';
+  // Nothing to keep: an empty note.
+  if (!content.trim()) return;
+  // Already kept (a restore undone, a rename back): nothing new to keep.
+  if (versions.some((v) => v && v.content === content && (v.title || '') === title)) return;
+  // Ten minutes since the newest version kept — or, with none kept yet,
+  // since this stretch of writing began.
+  const since = newest ? (+newest.keptAt || +newest.at || 0) : (+meta.stretchAt || +meta.createdAt || 0);
+  const due = !(now - since < VERSION_GAP_MS);
+  // Most of the words going at once (select all, type) is kept whatever the
+  // clock says: that is the text you would want back.
+  const wiped = typeof o.nextLength === 'number' && content.length - o.nextLength > 200 && o.nextLength < content.length * 0.7;
+  const sameStretch = o.autosave && meta.lastWriter === 'pad';
+  if (sameStretch && !due && !wiped) return;
   versions.unshift({
-    version: meta.version || 1, title: meta.title || '', content: content || '',
-    tags: Array.isArray(meta.tags) ? meta.tags.slice() : [], at: Date.now(),
+    version: meta.version || 1, title, content,
+    tags: Array.isArray(meta.tags) ? meta.tags.slice() : [],
+    // When these words were written (their last save), and when they were kept.
+    at: +meta.contentAt || +meta.updatedAt || now, keptAt: now,
   });
-  if (versions.length > 30) versions.length = 30;
+  if (versions.length > VERSIONS_KEPT) versions.length = VERSIONS_KEPT;
   try { ensureDir(DOCS_DIR()); writeAtomic(docVersionsFile(id), JSON.stringify(versions)); } catch {}
 }
 function deleteDocFiles(id) {
@@ -1951,6 +1982,9 @@ const server = http.createServer((req, res) => {
           version: 1, createdAt: now, updatedAt: now, archivedAt: null,
           language: typeof p.language === 'string' && /^[a-z0-9+#-]{0,32}$/.test(p.language) ? p.language : '',
         };
+        // Made by the pad as you start typing: its first words are the start
+        // of that stretch of writing, not someone else's text to keep apart.
+        if (p.autosave === true) { d.lastWriter = 'pad'; d.contentAt = now; d.stretchAt = now; }
         docs.unshift(d);
         writeDocs(docs);
         const content = typeof p.content === 'string' ? p.content : '';
@@ -2007,7 +2041,15 @@ const server = http.createServer((req, res) => {
         if (typeof p.content === 'string' && p.content.length > MAX_DOC_BYTES) {
           return sendJSON(res, 413, { error: 'document too large' });
         }
-        if (contentChanged || titleChanged) snapshotDocVersion(id, doc, oldBody);
+        if (contentChanged || titleChanged) snapshotDocVersion(id, doc, oldBody, { autosave: p.autosave === true, nextLength: contentChanged ? p.content.length : undefined });
+        // Who wrote the words now on disk: the pad's own typing, or anyone
+        // else; and when the pad's stretch of writing began.
+        if (contentChanged) {
+          const pad = p.autosave === true;
+          if (pad && doc.lastWriter !== 'pad') doc.stretchAt = Date.now();
+          doc.lastWriter = pad ? 'pad' : 'other';
+          doc.contentAt = Date.now();
+        }
         if (typeof p.title === 'string') doc.title = p.title.slice(0, 300) || 'Untitled';
         if (Array.isArray(p.tags)) doc.tags = p.tags.slice(0, 30);
         if (typeof p.folder === 'string') doc.folder = cleanFolder(p.folder);

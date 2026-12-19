@@ -1,6 +1,25 @@
 // Preload bridge — the ONLY channel between the web UI and the native shell.
 // contextIsolation stays on; we expose a tiny, explicit API surface.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
+
+// Spelling, for the Doc editor (public/editor/spell.js). Monaco draws its own
+// text, so the browser's red underlines never show there: the page asks the
+// same dictionary instead, a batch of words at a time. Each word is a short
+// string; anything else is passed over rather than trusted.
+const SPELL_MAX_LEN = 64, SPELL_MAX_BATCH = 500;
+const spellWord = (w) => typeof w === 'string' && w.length > 0 && w.length <= SPELL_MAX_LEN;
+const spell = {
+  // The words of the batch the dictionary does not know.
+  misspelled: (words) => {
+    if (!Array.isArray(words)) return [];
+    try { return words.slice(0, SPELL_MAX_BATCH).filter((w) => spellWord(w) && webFrame.isWordMisspelled(w)); } catch { return []; }
+  },
+  suggest: (word) => {
+    try { return spellWord(word) ? webFrame.getWordSuggestions(word).slice(0, 10) : []; } catch { return []; }
+  },
+  // Into the dictionary for good (main.js checks the word again).
+  add: (word) => (spellWord(word) ? ipcRenderer.invoke('spell:add', word) : Promise.resolve(false)),
+};
 
 contextBridge.exposeInMainWorld('tn', {
   isDesktop: true,
@@ -68,4 +87,17 @@ contextBridge.exposeInMainWorld('tn', {
   closeCapture: () => ipcRenderer.send('capture:close'),
   captureSaved: (payload) => ipcRenderer.send('capture:saved', payload),
   onCapture: (cb) => ipcRenderer.on('capture:new', (_e, p) => cb(p)),
+
+  // Spelling in the Doc editor: misspelled(words), suggest(word), add(word).
+  spell,
+
+  // The window's full screen (the Doc page's Full screen), and word of it
+  // changing. onFullScreen returns an unsubscribe.
+  setFullScreen: (on) => ipcRenderer.send('win:fullscreen', !!on),
+  isFullScreen: () => ipcRenderer.invoke('win:isFullScreen'),
+  onFullScreen: (cb) => {
+    const h = (_e, on) => cb(!!on);
+    ipcRenderer.on('win:fullscreen', h);
+    return () => ipcRenderer.removeListener('win:fullscreen', h);
+  },
 });

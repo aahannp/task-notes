@@ -1,0 +1,86 @@
+/* edit — the suggestion list (the slash menu, [[notes, @dates, :emoji,
+   ```languages) dressed like the pad's own menus, and a few quiet marks
+   while writing. Scoped under #editor: Monaco's stylesheet loads after
+   this one. */
+
+/* ---- the suggestion list ---- */
+#editor .monaco-editor .suggest-widget {
+  border: 1px solid var(--line); border-radius: var(--r-md, 12px); overflow: hidden;
+  background: var(--field); color: var(--side-text); box-shadow: var(--shadow);
+  font-family: var(--ui);
+}
+html[data-mode="dark"] #editor .monaco-editor .suggest-widget { background: var(--btn); border-color: var(--line-2, var(--line)); }
+#editor .monaco-editor .suggest-widget .monaco-list,
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-rows { background: transparent; border-radius: var(--r-md, 12px); }
+#editor .monaco-editor .suggest-widget .monaco-list:focus { outline: none; }
+/* Each row is inset a little (a clear border), so the picked one reads as
+   a soft rounded pill, like a menu row. */
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row {
+  border: solid transparent; border-width: 2px 4px; background-clip: padding-box; border-radius: 10px;
+  padding: 0 8px 0 4px; color: var(--side-text); cursor: pointer;
+}
+/* The pad's page layout has a .main class of its own (a column, painted);
+   Monaco names a row's insides .main too. Put the row back as a row. */
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row > .contents > .main {
+  flex-direction: row; align-items: center; background: none; min-width: 0;
+}
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row > .contents > .main > .suggest-icon { flex: none; margin-right: 6px; }
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row:hover:not(.focused) {
+  background-color: var(--hover);
+}
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused,
+#editor .monaco-editor .suggest-widget .monaco-list:focus .monaco-list-row.focused {
+  background-color: color-mix(in srgb, var(--link) 12%, var(--field)); color: var(--side-text); outline: none;
+}
+html[data-mode="dark"] #editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused {
+  background-color: color-mix(in srgb, var(--link) 18%, var(--btn));
+}
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row .monaco-icon-label,
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row:not(.focused) > .contents > .main .monaco-icon-label,
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused > .contents > .main .monaco-icon-label {
+  color: var(--side-text); font-family: var(--ui);
+}
+/* The letters you typed, in the accent. */
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row .monaco-highlighted-label .highlight,
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused .monaco-highlighted-label .highlight {
+  color: var(--accent-text); font-weight: 650;
+}
+/* The shortcut, or the folder, or the language's name: quiet, on the right. */
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row > .contents > .main > .right > .details-label,
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused > .contents > .main > .right > .details-label {
+  display: inline; color: var(--side-muted); opacity: 1; font-family: var(--ui); font-size: 12px; font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 12px;
+}
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row > .contents > .main > .left { flex: 1 1 auto; min-width: 0; }
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row > .contents > .main > .right { flex: 0 1 auto; min-width: 0; max-width: 50%; }
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused > .contents > .main > .right > .details-label {
+  color: var(--muted-hi, var(--side-muted));
+}
+/* Icons in one calm colour, not a rainbow of symbol kinds. */
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row .suggest-icon,
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused .suggest-icon,
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row .suggest-icon::before {
+  color: var(--side-muted) !important; opacity: .85;
+}
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused .suggest-icon { color: var(--link) !important; opacity: 1; }
+#editor .monaco-editor .suggest-widget .monaco-list .monaco-list-row .readMore { display: none !important; }
+#editor .monaco-editor .suggest-widget .message { font-family: var(--ui); font-size: 13px; color: var(--side-muted); padding: 8px 12px; }
+/* Its scrollbar: thin and soft. */
+#editor .monaco-editor .suggest-widget .monaco-scrollable-element > .scrollbar > .slider {
+  background: color-mix(in srgb, var(--side-text) 22%, transparent); border-radius: 999px;
+}
+
+/* ---- while writing ---- */
+/* Where a picture is on its way: a small soft tag at that spot, gone once
+   the picture is in. */
+#editor .monaco-editor .ed-uploading::after {
+  content: 'Uploading image…'; color: var(--accent-text); font-style: normal; font-size: .8em; font-family: var(--ui);
+  padding: .1em .5em; margin: 0 .25em; border-radius: var(--r-xs, 6px); background: var(--accent-tint); white-space: nowrap;
+}
+#editor .monaco-editor .ed-uploading-many::after { content: 'Uploading images…'; }
+/* The parts of a link still to fill in (after ⌘K): a soft tint, no box. */
+#editor .monaco-editor .snippet-placeholder {
+  background: var(--accent-tint); outline: none; border-radius: 3px; min-width: 2px;
+}
+#editor .monaco-editor .finish-snippet-placeholder { outline: none; background: none; }
+.ed-picker { display: none; }

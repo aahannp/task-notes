@@ -67,10 +67,19 @@ function createWindow(port) {
     webPreferences: { contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
   });
   win.loadURL(`http://127.0.0.1:${port}`);
+  // The page hears when the window goes in or out of full screen (the green
+  // button, View → Enter Full Screen, ⌃⌘F), so the Doc page's writing layout
+  // follows the window.
+  win.on('enter-full-screen', () => { if (!win.isDestroyed()) win.webContents.send('win:fullscreen', true); });
+  win.on('leave-full-screen', () => { if (!win.isDestroyed()) win.webContents.send('win:fullscreen', false); });
 
   // Open any external links (if ever added) in the system browser, not the app window.
+  // Only web, mail and System Settings links leave the app (the same rule as
+  // will-navigate, below); a page asking to open anything else gets nothing.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    let u = null;
+    try { u = new URL(url); } catch {}
+    if (u && EXTERNAL.test(u.protocol)) shell.openExternal(url);
     return { action: 'deny' };
   });
 
@@ -591,6 +600,22 @@ function fromApp(evt, mainOnly) {
     return new URL(evt.senderFrame.url).origin === appOrigin();
   } catch { return false; }
 }
+// "Add to dictionary" from the Doc editor's spelling menu. Only from the
+// app's own page, and only one plain word (letters, apostrophes, hyphens):
+// it is written to the OS dictionary too, so nothing else gets in.
+const SPELL_WORD = /^(?=.*\p{L})[\p{L}\p{M}'’-]{1,64}$/u;
+ipcMain.handle('spell:add', (evt, word) => {
+  if (!fromApp(evt) || typeof word !== 'string' || !SPELL_WORD.test(word)) return false;
+  try { return !!evt.sender.session.addWordToSpellCheckerDictionary(word); } catch { return false; }
+});
+// The Doc page asks for the window's own full screen rather than the page's
+// (HTML) one: in that, Esc is the browser's and leaves full screen before the
+// page can use it to close a menu first.
+ipcMain.handle('win:isFullScreen', (evt) => !!(fromApp(evt) && win && !win.isDestroyed() && win.isFullScreen()));
+ipcMain.on('win:fullscreen', (evt, on) => {
+  if (!fromApp(evt) || !win || win.isDestroyed()) return;
+  win.setFullScreen(!!on);
+});
 ipcMain.handle('update:get', (evt) => {
   if (!fromApp(evt)) return null;
   return updater ? updater.snapshot()

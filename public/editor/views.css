@@ -1,0 +1,376 @@
+/*
+ * views — reading view, outline, version history, word count, the
+ * shortcuts dialog and the quick switcher. Theme variables only, so every
+ * theme, light or dark, carries through.
+ *
+ * The part between the vw-doc markers is the note's typography. It is also
+ * written into exported web pages (views.js reads it from this file), so it
+ * stays self-contained: rules under .vw-doc, variables only.
+ */
+
+/* ------------------------------------------------------------ reading view */
+.vw-read { position: absolute; inset: 0; z-index: 6; overflow-y: auto; overflow-x: hidden; padding: 0 var(--gutter);
+  background: var(--main); color: var(--side-text); cursor: auto; outline: none;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--side-text) 26%, transparent) transparent; }
+.vw-read[hidden] { display: none; }
+/* Its own soft top edge once scrolled, as the editor has (the editor's
+   wash is under this view): a wash of the page's colour that stays at the
+   top, takes no room and no clicks. */
+.vw-read::before { content: ''; position: sticky; top: 0; z-index: 1; display: block; height: 14px;
+  margin: 0 calc(-1 * var(--gutter)) -14px; pointer-events: none;
+  background: linear-gradient(to bottom, var(--main), transparent); opacity: 0; transition: opacity 150ms ease; }
+.vw-read.vw-scrolled::before { opacity: 1; }
+.vw-read > .vw-doc { width: min(100%, var(--col)); margin: 0 auto; padding: 4px 0 96px; }
+body.vw-reading #editor, body.vw-reading .vbar { visibility: hidden; }
+/* Comments are for writing: hidden while reading or looking through history. */
+body.vw-reading .rail, body.vw-history .rail { display: none !important; }
+body.vw-reading .sheet, body.vw-history .sheet { --shift: 0px !important; }
+/* The way back to writing, quiet in the corner while reading. */
+.vw-editbtn { position: absolute; top: 4px; right: 18px; z-index: 9; display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  background: color-mix(in srgb, var(--main) 92%, transparent); color: var(--side-muted);
+  font: 600 13px var(--ui); transition: background-color 120ms ease-out, color 120ms ease-out; }
+.vw-editbtn[hidden] { display: none; }
+/* A narrow page has no margin for the word: the pencil alone, as the
+   toolbar's buttons do (the word stays for VoiceOver). */
+@container (max-width: 1080px) {
+  .vw-editbtn { right: 10px; padding: 0 7px; }
+  .vw-editbtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.vw-editbtn:hover { background: var(--hover); color: var(--side-text); }
+.vw-editbtn svg, .vw-tbtn svg, .vw-copy svg { width: 15px; height: 15px; flex-shrink: 0; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Insert, Format, Highlight, Strike and Comment rest while reading. */
+body:is(.vw-reading, .vw-history) .tool[aria-disabled="true"] { opacity: .42; cursor: default; }
+body:is(.vw-reading, .vw-history) .tool[aria-disabled="true"]:hover { background: none; color: var(--crumb); }
+.vw-empty, .vw-muted { color: var(--side-muted); }
+
+/* Copy, on a code block in the reading view: on hover, in place of the
+   language's name. */
+.vw-doc pre.md-code > .vw-copy { position: absolute; top: .4em; right: .45em; display: inline-flex; align-items: center; gap: 4px;
+  height: 26px; padding: 0 8px; border: 0; border-radius: 6px; cursor: pointer; opacity: 0;
+  background: var(--field); color: var(--side-muted); box-shadow: var(--shadow-sm);
+  font: 600 12px var(--ui); white-space: nowrap; user-select: none; transition: opacity 120ms ease-out, color 120ms ease-out; }
+.vw-doc pre.md-code:is(:hover, :focus-within) > .vw-copy { opacity: 1; }
+.vw-doc pre.md-code:is(:hover, :focus-within):has(> .vw-copy)::before { opacity: 0; }
+.vw-doc pre.md-code > .vw-copy:hover, .vw-doc pre.md-code > .vw-copy.done { color: var(--side-text); }
+/* An embedded note in the reading view: its first stretch, fading out. */
+.vw-read .vw-embed-body { max-height: 320px; overflow: hidden; }
+.vw-read .vw-embed-body.vw-tall {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
+
+/* vw-doc:start */
+.vw-doc { font-family: var(--writing); font-size: var(--vw-size, 17px); line-height: 1.65; color: var(--side-text);
+  overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
+.vw-doc > :first-child { margin-top: 0; }
+.vw-doc :is(h1, h2, h3, h4, h5, h6) { color: var(--side-text); line-height: 1.3; margin: 1.35em 0 .45em; font-weight: 680; letter-spacing: -.005em; }
+.vw-doc h1 { font-size: 1.75em; font-weight: 700; letter-spacing: -.015em; }
+.vw-doc h2 { font-size: 1.45em; }
+.vw-doc h3 { font-size: 1.25em; }
+.vw-doc h4 { font-size: 1.1em; }
+.vw-doc h5 { font-size: 1em; }
+.vw-doc h6 { font-size: .95em; color: color-mix(in srgb, var(--side-text) 75%, var(--side-muted)); }
+.vw-doc .vw-doc-title { font-size: 2em; margin: 0 0 .7em; }
+.vw-doc p { margin: 0 0 .85em; }
+.vw-doc a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em;
+  text-decoration-color: color-mix(in srgb, var(--link) 40%, transparent); cursor: pointer; }
+.vw-doc a:hover { text-decoration-color: var(--link); }
+.vw-doc .md-wikilink { text-decoration-color: color-mix(in srgb, var(--link) 30%, transparent); }
+.vw-doc .md-wikilink.missing { color: var(--side-muted); text-decoration-style: dashed; text-decoration-color: color-mix(in srgb, var(--side-muted) 70%, transparent); }
+.vw-doc span.md-wikilink { color: inherit; text-decoration: none; }
+.vw-doc .md-tag { display: inline-block; padding: 0 .4em; border-radius: 6px; font-size: .88em; line-height: 1.5;
+  background: var(--accent-tint); color: var(--accent-text); text-decoration: none; }
+.vw-doc mark { color: inherit; border-radius: 3px; padding: 0 .04em;
+  background: linear-gradient(180deg, transparent 32%, var(--hl) 32%, var(--hl) 94%, transparent 94%); }
+.vw-doc :is(del, s) { color: var(--side-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--side-muted) 80%, transparent); }
+.vw-doc :is(sup, sub) { font-size: .75em; line-height: 0; }
+.vw-doc sup.md-fn a { text-decoration: none; padding: 0 .1em; }
+.vw-doc kbd { display: inline-block; padding: .05em .45em; border-radius: 6px; font: 600 .8em/1.45 var(--ui, sans-serif);
+  border: 1px solid var(--line); border-bottom-width: 2px; background: var(--field); color: var(--side-text); }
+.vw-doc :not(pre) > code { padding: .12em .38em; border-radius: 6px; background: var(--btn); color: var(--side-text);
+  font: .86em/1.4 ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+.vw-doc hr { height: 1px; border: 0; margin: 1.8em 0; background: var(--line); }
+.vw-doc img.md-img { max-width: 100%; height: auto; border-radius: 8px; vertical-align: middle; }
+.vw-doc img.md-img[data-align="center"] { display: block; margin: .6em auto; }
+.vw-doc img.md-img[data-align="right"] { display: block; margin: .6em 0 .6em auto; }
+
+/* Lists: bullets by depth, numbers muted, tasks as a drawn box. */
+.vw-doc :is(ul, ol) { margin: 0 0 .85em; padding-left: 1.6em; }
+.vw-doc li { margin: .15em 0; }
+.vw-doc li > :is(ul, ol) { margin: .15em 0 0; }
+.vw-doc li > p { margin: 0 0 .4em; }
+.vw-doc ul { list-style: disc; }
+.vw-doc ul ul { list-style: circle; }
+.vw-doc ul ul ul { list-style: square; }
+.vw-doc li::marker { color: color-mix(in srgb, var(--link) 55%, var(--side-muted)); }
+.vw-doc ol > li::marker { color: var(--side-muted); font-variant-numeric: tabular-nums; }
+.vw-doc li.md-task { list-style: none; }
+.vw-doc input.md-check { appearance: none; -webkit-appearance: none; position: relative; width: 1em; height: 1em; margin: 0 .5em 0 -1.5em;
+  vertical-align: -.14em; border: 1.5px solid color-mix(in srgb, var(--side-muted) 85%, transparent); border-radius: .3em;
+  background: var(--main); cursor: pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+.vw-doc input.md-check:hover:not(:disabled) { border-color: var(--link); }
+.vw-doc input.md-check:checked { background: var(--link); border-color: var(--link); }
+.vw-doc input.md-check:checked::after { content: ''; position: absolute; inset: 0; background: var(--on-accent, #fff);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4 4 9-9.5'/%3E%3C/svg%3E") center / 80% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4 4 9-9.5'/%3E%3C/svg%3E") center / 80% no-repeat; }
+.vw-doc input.md-check:disabled { cursor: default; }
+.vw-doc li.md-done { color: var(--side-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--side-muted) 60%, transparent); }
+
+/* Quotes: a soft rounded bar. */
+.vw-doc blockquote { position: relative; margin: 0 0 .85em; padding: .05em 0 .05em 1.1em;
+  color: color-mix(in srgb, var(--side-text) 82%, var(--side-muted)); }
+.vw-doc blockquote::before { content: ''; position: absolute; left: 0; top: .2em; bottom: .2em; width: 3px; border-radius: 3px; background: var(--accent-line); }
+.vw-doc blockquote > :last-child { margin-bottom: 0; }
+
+/* Callouts: a tinted box in the colour of its kind, with an icon. */
+.vw-doc .md-callout { --co: var(--link);
+  --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5h4l10-10a2.1 2.1 0 0 0-3-3l-10 10z'/%3E%3C/svg%3E");
+  margin: 0 0 .9em; padding: .6em 1em .7em; border-radius: 12px;
+  background: color-mix(in srgb, var(--co) 9%, var(--main)); border: 1px solid color-mix(in srgb, var(--co) 16%, transparent); }
+.vw-doc .md-callout-title { display: flex; align-items: center; gap: .45em; font-weight: 650; color: color-mix(in srgb, var(--co) 70%, var(--side-text)); }
+.vw-doc .md-callout-title::before { content: ''; flex-shrink: 0; width: 1.05em; height: 1.05em; background: currentColor;
+  -webkit-mask: var(--co-icon) center / contain no-repeat; mask: var(--co-icon) center / contain no-repeat; }
+.vw-doc .md-callout-body { margin-top: .3em; }
+.vw-doc .md-callout-body > :last-child { margin-bottom: 0; }
+.vw-doc details.md-callout > summary { cursor: pointer; list-style: none; }
+.vw-doc details.md-callout > summary::-webkit-details-marker { display: none; }
+.vw-doc details.md-callout > summary::after { content: ''; width: .42em; height: .42em; margin-left: .15em; border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 150ms ease-out; opacity: .8; }
+.vw-doc details.md-callout[open] > summary::after { transform: rotate(45deg); }
+.vw-doc .md-callout:is([data-callout="abstract"]) { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.5' y='4.5' width='13' height='16' rx='2'/%3E%3Cpath d='M9 4.5v-1h6v1M9 10h6M9 14h6'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="info"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="todo"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout:is([data-callout="tip"], [data-callout="success"]) { --co: var(--ok); }
+.vw-doc .md-callout[data-callout="tip"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c1 3 5.5 5 5.5 10a5.5 5.5 0 0 1-11 0c0-2.2 1-3.8 2.2-4.8 0 2.1 1 3.3 2.3 3.3 0-3.2-1-5.2 1-8.5z'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="success"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout:is([data-callout="question"], [data-callout="warning"]) { --co: var(--warn); }
+.vw-doc .md-callout[data-callout="question"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.5M12 17h.01'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="warning"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.5 3 19.5h18z'/%3E%3Cpath d='M12 10.5v4M12 17h.01'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout:is([data-callout="failure"], [data-callout="danger"], [data-callout="bug"]) { --co: var(--bad); }
+.vw-doc .md-callout[data-callout="failure"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 6.5l11 11M17.5 6.5l-11 11'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="danger"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 3 5 13.5h6L10 21l8-10.5h-6z'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="bug"] { --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='7' width='8' height='12' rx='4'/%3E%3Cpath d='M12 7V5M9.5 4.5 10.5 7M14.5 4.5 13.5 7M4.5 11H8M16 11h3.5M4.5 16H8M16 16h3.5'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="example"] { --co: color-mix(in srgb, var(--link) 55%, var(--bad));
+  --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 6.5h10M9.5 12h10M9.5 17.5h10M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01'/%3E%3C/svg%3E"); }
+.vw-doc .md-callout[data-callout="quote"] { --co: var(--side-muted);
+  --co-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 7c-3 .6-4.5 2.8-4.5 6v4h4.5v-4.5H6.5M19 7c-3 .6-4.5 2.8-4.5 6v4H19v-4.5h-3'/%3E%3C/svg%3E"); }
+
+/* Code: a soft block, Monaco's colours on the page (inline ones in an
+   exported page), the language's name in the corner. */
+.vw-doc pre.md-code { position: relative; margin: 0 0 1em; padding: .85em 1.1em; border-radius: 12px; overflow-x: auto;
+  background: color-mix(in srgb, var(--btn) 55%, var(--main)); tab-size: 2;
+  font: .86em/1.6 ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; }
+.vw-doc pre.md-code > code { display: block; padding: 0; background: none; color: var(--side-text); font: inherit; white-space: pre; }
+.vw-doc pre.md-code:not([data-lang=""])[data-lang]::before { content: attr(data-lang); position: absolute; top: .5em; right: .85em;
+  font: 600 .8em var(--ui, sans-serif); color: var(--side-muted); transition: opacity 120ms ease-out; }
+.vw-doc pre.md-code:not([data-lang=""])[data-lang] > code { padding-right: 3.5em; }
+
+/* Tables: soft rules, a tinted header, a rounded edge. */
+.vw-doc .md-table { margin: 0 0 1em; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.vw-doc .md-table table { border-collapse: collapse; min-width: 100%; font-size: .94em; line-height: 1.5; }
+.vw-doc .md-table :is(th, td) { padding: .45em .85em; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); vertical-align: top; }
+.vw-doc .md-table :is(th, td):last-child { border-right: 0; }
+.vw-doc .md-table tbody tr:last-child td { border-bottom: 0; }
+.vw-doc .md-table th { font-weight: 650; background: color-mix(in srgb, var(--btn) 55%, var(--main)); }
+
+/* Properties (frontmatter): a small quiet box. */
+.vw-doc table.md-props { display: block; width: fit-content; max-width: 100%; margin: 0 0 1.2em; padding: .45em .9em; border-radius: 12px;
+  border-collapse: collapse; overflow-x: auto; font-size: .86em; background: color-mix(in srgb, var(--btn) 45%, var(--main)); }
+.vw-doc table.md-props th { padding: .15em 1.4em .15em 0; text-align: left; vertical-align: top; font: 500 .92em/1.6 ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; color: var(--side-muted); }
+.vw-doc table.md-props td { padding: .15em 0; }
+
+/* Maths and diagrams, centred. */
+.vw-doc .md-math-block { margin: 0 0 1em; overflow-x: auto; text-align: center; }
+.vw-doc .md-math-block .katex-display { margin: .2em 0; }
+.vw-doc math[display="block"] { margin: .2em auto; }
+.vw-doc code.md-math { font-style: italic; }
+.vw-doc .md-mermaid { display: flex; justify-content: center; margin: 0 0 1em; overflow-x: auto; }
+.vw-doc .md-mermaid svg { max-width: 100%; height: auto; }
+.vw-doc .vw-merm-err { width: 100%; padding: .55em .9em; border-radius: 8px; font: .84em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--side-muted); background: color-mix(in srgb, var(--bad) 6%, var(--main)); }
+
+/* Another note, embedded. */
+.vw-doc .md-embed { margin: 0 0 1em; }
+.vw-doc .vw-embed { padding: .55em 1em .7em; border-radius: 0 12px 12px 0; border-left: 3px solid var(--accent-line);
+  background: color-mix(in srgb, var(--btn) 35%, var(--main)); }
+.vw-doc .vw-embed-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: .35em; font: 600 .78em var(--ui, sans-serif); color: var(--side-muted); }
+.vw-doc .vw-embed-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vw-doc .vw-embed-head a { flex-shrink: 0; color: var(--link); }
+.vw-doc .vw-embed-body { font-size: .96em; }
+.vw-doc .vw-embed-body > :last-child { margin-bottom: 0; }
+.vw-doc .vw-embed-body :is(h1, h2, h3) { font-size: 1.2em; margin-top: .6em; }
+.vw-doc :is(.vw-embed-missing, .vw-embed-wait) { padding: .5em .9em; border-radius: 8px; font-size: .92em; color: var(--side-muted);
+  background: color-mix(in srgb, var(--btn) 35%, var(--main)); }
+
+/* Footnotes, at the end. */
+.vw-doc .md-footnotes { margin-top: 2.2em; padding-top: .8em; border-top: 1px solid var(--line); font-size: .88em; color: var(--side-muted); }
+.vw-doc .md-footnotes ol { padding-left: 1.4em; }
+.vw-doc .md-footnotes li > p { margin: 0 0 .3em; }
+.vw-doc .md-fn-back { text-decoration: none; padding-left: .2em; }
+/* vw-doc:end */
+
+/* ----------------------------------------------- outline beside the page */
+.vw-outline { position: absolute; top: 6px; z-index: 8; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 2px 2px 8px; font: 13px/1.45 var(--ui); scrollbar-width: none; }
+.vw-outline::-webkit-scrollbar { display: none; }
+.vw-outline[hidden] { display: none; }
+.vw-ol-h { display: flex; align-items: center; gap: 6px; padding: 2px 10px 6px; font-size: 12px; font-weight: 600; color: var(--side-muted); }
+.vw-n { font-weight: 500; font-variant-numeric: tabular-nums; }
+.vw-outline :is(ol, ul) { list-style: none; margin: 0; padding: 0; }
+.vw-ol a, .vw-bl a { position: relative; display: block; padding: 3px 10px 3px calc(10px + var(--lvl, 0) * 12px); border-radius: 6px;
+  color: var(--side-muted); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: background-color 120ms ease-out, color 120ms ease-out; }
+.vw-ol a:hover, .vw-bl a:hover { background: var(--hover); color: var(--side-text); }
+.vw-ol a.on { color: var(--side-text); }
+.vw-ol a.on::before { content: ''; position: absolute; left: 2px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--link); }
+.vw-bl { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.vw-ol:empty + .vw-bl { margin-top: 0; padding-top: 0; border-top: 0; }
+.vw-bl:empty { display: none; }
+.vw-bl a { display: flex; align-items: center; gap: 7px; }
+.vw-bl a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vw-bl svg { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; opacity: .8; }
+
+/* ----------------------------------------------------- version history */
+.vw-hist { flex: 0 0 19rem; min-height: 0; display: flex; flex-direction: column; background: var(--main); border-left: 1px solid var(--line); }
+.vw-hist[hidden] { display: none; }
+.vw-hist-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 2px 18px; }
+.vw-hist-t { font-size: 13px; font-weight: 600; color: var(--side-text); }
+:is(.vw-hist-head, .vw-dbar, .vw-dialog-head) .grow { flex: 1; }
+.vw-hist-note { margin: 0 18px 10px; font-size: 12px; line-height: 1.45; color: var(--side-muted); }
+.vw-hist-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 16px; }
+.vw-hist-empty { margin: 8px; font-size: 13px; line-height: 1.5; color: var(--side-muted); }
+.vw-hrow { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; margin: 0 0 2px; padding: 7px 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--side-text); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 120ms ease-out; }
+.vw-hrow:hover { background: var(--hover); }
+.vw-hrow:focus-visible { outline-offset: -2px; }
+.vw-hrow[aria-selected="true"] { background: color-mix(in srgb, var(--link) 12%, var(--main)); }
+.vw-hwhen { font-size: 13.5px; font-weight: 600; }
+.vw-hmeta, .vw-htitle { font-size: 12px; color: var(--side-muted); font-variant-numeric: tabular-nums; }
+.vw-hrow[aria-selected="true"] :is(.vw-hmeta, .vw-htitle) { color: var(--muted-hi, var(--side-muted)); }
+.vw-htitle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Buttons with a word (and an icon): Close, Copy text, Restore. */
+.vw-tbtn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 0; border-radius: 6px; cursor: pointer;
+  background: none; color: var(--side-muted); font: 600 13px var(--ui); white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out; }
+.vw-tbtn:hover { background: var(--hover); color: var(--side-text); }
+.vw-tbtn.vw-primary { background: var(--accent-tint); color: var(--accent-text); }
+.vw-tbtn.vw-primary:hover { background: color-mix(in srgb, var(--link) 18%, transparent); }
+.vw-tbtn:disabled { opacity: .5; cursor: default; background: none; }
+/* The version picked, in place of the page: lines only in it tinted green,
+   lines only in the note now red and struck, the rest quiet. */
+.vw-diff { position: absolute; inset: 0; z-index: 7; overflow-y: auto; padding: 0 var(--gutter) 96px; background: var(--main); outline: none;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--side-text) 26%, transparent) transparent; }
+.vw-diff[hidden] { display: none; }
+body.vw-hview #editor, body.vw-hview .vbar, body.vw-hview .vw-read, body.vw-hview .vw-editbtn { visibility: hidden; }
+.vw-dbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  width: min(100%, var(--col)); margin: 0 auto; padding: 8px 0 10px; background: var(--main); border-bottom: 1px solid var(--line);
+  font: 13px/1.4 var(--ui); color: var(--side-text); }
+.vw-dwhen b { font-weight: 600; }
+.vw-dwhen span { color: var(--side-muted); }
+.vw-dlegend, .vw-dacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.vw-chip { padding: 2px 9px; border-radius: 999px; font-size: 12px; background: var(--btn); color: var(--side-muted); }
+.vw-chip.add { background: color-mix(in srgb, var(--ok) 15%, var(--main)); color: color-mix(in srgb, var(--ok) 50%, var(--side-text)); }
+.vw-chip.del { background: color-mix(in srgb, var(--bad) 12%, var(--main)); color: color-mix(in srgb, var(--bad) 50%, var(--side-text)); }
+.vw-dbody { width: min(100%, var(--col)); margin: 12px auto 0; font: var(--vw-size, 17px)/1.65 var(--writing);
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.vw-dl { position: relative; min-height: 1.65em; padding: 0 .45em; }
+.vw-dl.same { color: var(--side-muted); }
+.vw-dl.add { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.vw-dl.del { background: color-mix(in srgb, var(--bad) 11%, transparent); text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+.vw-dl:is(.add, .del):not(.vw-dl.add + .vw-dl.add, .vw-dl.del + .vw-dl.del) { border-top-left-radius: 6px; border-top-right-radius: 6px; }
+.vw-dl.add:not(:has(+ .vw-dl.add)), .vw-dl.del:not(:has(+ .vw-dl.del)) { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.vw-dl i { position: absolute; left: -1.2em; width: 1em; font-style: normal; font-weight: 600; text-align: center; text-decoration: none; }
+.vw-dl.add i { color: var(--ok); }
+.vw-dl.del i { color: var(--bad); }
+
+/* ---------------------------------------------------------- word count */
+.vw-wc { position: fixed; z-index: 45; min-width: 250px; padding: 12px 14px 10px; border-radius: 12px;
+  background: var(--field); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--side-text);
+  font: 13px/1.4 var(--ui); animation: vw-rise 140ms ease-out; }
+html[data-mode="dark"] .vw-wc { background: var(--btn); border-color: var(--line-2, var(--line)); }
+.vw-wc[hidden] { display: none; }
+.vw-wc-h { margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--side-muted); }
+.vw-wc table { width: 100%; border-collapse: collapse; }
+.vw-wc thead :is(th, td) { padding: 0 0 4px 14px; font-size: 12px; font-weight: 600; color: var(--side-muted); text-align: right; }
+.vw-wc tbody th { padding: 4px 16px 4px 0; font-weight: 400; color: var(--side-muted); text-align: left; white-space: nowrap; }
+.vw-wc tbody td { padding: 4px 0 4px 14px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vw-wc tbody tr + tr :is(th, td) { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+
+/* ---------------------------------------- shortcuts dialog and switcher */
+.vw-backdrop { position: fixed; inset: 0; z-index: 70; background: rgb(var(--ink) / .12); animation: vw-fade 140ms ease-out; }
+html[data-mode="dark"] .vw-backdrop { background: rgb(0 0 0 / .35); }
+.vw-dialog { position: fixed; z-index: 71; left: 50%; transform: translateX(-50%); border-radius: 12px;
+  background: var(--field); border: 1px solid var(--line); box-shadow: var(--shadow-lg); color: var(--side-text);
+  font: 14px/1.45 var(--ui); animation: vw-pop 160ms cubic-bezier(.2, .7, .3, 1); }
+html[data-mode="dark"] .vw-dialog { background: var(--btn); border-color: var(--line-2, var(--line)); }
+.vw-dialog kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6px; text-align: center;
+  background: var(--btn); color: var(--side-text); box-shadow: inset 0 -1px 0 var(--line); font: 12px/1.5 var(--ui); font-variant-numeric: tabular-nums; }
+html[data-mode="dark"] .vw-dialog kbd { background: color-mix(in srgb, var(--main) 55%, var(--btn)); }
+.vw-none { margin: 0; padding: 14px 12px; font-size: 13px; color: var(--side-muted); }
+.vw-keys { top: 9vh; display: flex; flex-direction: column; width: min(760px, calc(100vw - 48px)); max-height: 82vh; }
+.vw-dialog-head { display: flex; align-items: center; gap: 12px; padding: 14px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+.vw-dialog-head h2 { flex-shrink: 0; margin: 0; font-size: 15px; font-weight: 650; color: var(--side-text); }
+.vw-search { flex: 1; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--field-line, var(--line)); background: var(--main); color: var(--side-muted); }
+.vw-search:focus-within { border-color: var(--link); box-shadow: var(--ring); }
+.vw-search svg, .vw-qs-in svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vw-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; color: var(--side-text); font: inherit; font-size: 14px; }
+.vw-search input::placeholder, .vw-qs-in input::placeholder { color: var(--side-muted); opacity: 1; }
+.vw-search input::-webkit-search-cancel-button { display: none; }
+.vw-keys-body { overflow-y: auto; padding: 4px 20px 20px; columns: 2 300px; column-gap: 36px; }
+.vw-keys section { break-inside: avoid; padding-top: 12px; }
+.vw-keys h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--side-muted); }
+.vw-keys dl { margin: 0; }
+.vw-krow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.vw-krow dt { font-size: 13.5px; color: var(--side-text); }
+.vw-krow dd { display: flex; gap: 4px; margin: 0; white-space: nowrap; }
+.vw-qs { top: 14vh; width: min(560px, calc(100vw - 48px)); overflow: hidden; }
+.vw-qs-in { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--side-muted); }
+.vw-qs-in svg { width: 18px; height: 18px; }
+.vw-qs-in input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; color: var(--side-text); font: 16px var(--ui); }
+.vw-qs-list { max-height: min(52vh, 420px); overflow-y: auto; padding: 6px; }
+.vw-qs-row { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: var(--side-text); }
+.vw-qs-row[aria-selected="true"] { background: color-mix(in srgb, var(--link) 12%, transparent); }
+.vw-qs-row svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: var(--side-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.vw-qs-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vw-qs-t b { font-weight: 700; }
+.vw-qs-f { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--side-muted); }
+.vw-qs-row[aria-selected="true"] .vw-qs-f { color: var(--muted-hi, var(--side-muted)); }
+.vw-qs-create .vw-qs-t { color: var(--accent-text); }
+.vw-qs-create svg { stroke: var(--accent-text); }
+.vw-qs-foot { display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--side-muted); }
+.vw-qs-foot kbd { min-width: 0; padding: 0 5px; margin-right: 1px; }
+
+@keyframes vw-fade { from { opacity: 0; } }
+@keyframes vw-pop { from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(.985); } }
+@keyframes vw-rise { from { opacity: 0; transform: translateY(4px); } }
+
+/* ------------------------------------------------------ dropping a file */
+body.vw-dropping .paper::before { content: 'Drop to bring it in as a note'; position: absolute; inset: 12px; z-index: 20;
+  display: grid; place-items: center; border: 2px dashed var(--accent-line); border-radius: 12px; pointer-events: none;
+  background: color-mix(in srgb, var(--main) 82%, transparent); color: var(--accent-text); font: 600 14px var(--ui); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vw-wc, .vw-dialog, .vw-backdrop { animation: none; }
+  .vw-ol a, .vw-bl a, .vw-hrow, .vw-tbtn, .vw-editbtn, .vw-doc input.md-check, .vw-doc pre.md-code > .vw-copy,
+  .vw-doc details.md-callout > summary::after { transition: none; }
+}
+
+/* ---------------------------------------------------- print / save as PDF */
+/* Only the note, rendered into .vw-print just before printing, in the
+   light theme (its variables are set on the container). */
+@media screen { .vw-print { display: none !important; } }
+@media print {
+  @page { margin: 18mm 16mm; }
+  html, body { height: auto !important; overflow: visible !important; display: block !important; background: #fff !important; }
+  body > :not(.vw-print) { display: none !important; }
+  /* Tints, bars and boxes are part of how the note reads: printed too. */
+  .vw-print { display: block !important; color: var(--side-text); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .vw-print .vw-doc { --vw-size: 11.5pt; max-width: none; padding: 0; }
+  .vw-print .vw-doc :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .vw-print .vw-doc :is(pre, .md-table, .md-callout, img, .md-mermaid, blockquote, .vw-embed, .md-math-block) { break-inside: avoid; }
+}

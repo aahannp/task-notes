@@ -129,6 +129,28 @@ function mountsOf(infoText, image) {
   return out;
 }
 
+// The devices an image is attached as, whether or not anything is mounted
+// (the first /dev/diskN of each attachment).
+function devicesOf(infoText, image) {
+  const want = path.join(real(path.dirname(image)), path.basename(image));
+  const out = [];
+  for (const block of String(infoText).split(/^=+$/m)) {
+    const m = block.match(/^image-path\s*:\s*(.+)$/m);
+    if (!m || (m[1].trim() !== want && m[1].trim() !== image)) continue;
+    const dev = block.split('\n').map((l) => l.split('\t')[0].trim()).find((c) => /^\/dev\/disk\d+$/.test(c));
+    if (dev) out.push(dev);
+  }
+  return out;
+}
+// An attach that "failed" can still leave the image attached, with nothing
+// mounted. Let go of those, or every retry leaves one more behind — and the
+// more there are, the busier the disk image service gets.
+async function letGoOf(dmg) {
+  let info = '';
+  try { info = await run('/usr/bin/hdiutil', ['info']); } catch { return; }
+  for (const dev of devicesOf(info, dmg)) await run('/usr/bin/hdiutil', ['detach', dev, '-force', '-quiet']).catch(() => {});
+}
+
 // Only the app's own release files, and only over https. A local feed (the
 // end-to-end test) may also hand out a local address.
 function allowedUrl(url, repo, feed) {
@@ -213,8 +235,11 @@ async function stageFromDmg(dmg, dst, { bundleId, version, verified = false, tmp
           ...(verified ? ['-noverify'] : []), '-mountpoint', mnt, dmg]);
         break;
       } catch (e) {
-        if (tries >= 6 || !/temporarily unavailable|resource busy/i.test(e.message)) throw e;
-        await new Promise((r) => setTimeout(r, 500 * tries));
+        // A busy Mac can take a while to let go: about 17 s in all, in the
+        // background, before giving up until the next check.
+        await letGoOf(dmg);
+        if (tries >= 10 || !/temporarily unavailable|resource busy/i.test(e.message)) throw e;
+        await new Promise((r) => setTimeout(r, Math.min(2000, 500 * tries)));
       }
     }
     attached = true;
@@ -239,6 +264,9 @@ async function stageFromDmg(dmg, dst, { bundleId, version, verified = false, tmp
     throw e;
   } finally {
     if (onMount) onMount(null);
+    // Never attached as far as we know — but a failed attach can still turn
+    // up a moment later: look once more.
+    if (!attached) { await new Promise((r) => setTimeout(r, 300)); await letGoOf(dmg); }
     if (attached) {
       await run('/usr/bin/hdiutil', ['detach', mnt, '-quiet'])
         .catch(() => run('/usr/bin/hdiutil', ['detach', mnt, '-force', '-quiet']).catch(() => {}));
@@ -360,6 +388,9 @@ class Updater extends EventEmitter {
         await run('/usr/bin/hdiutil', ['detach', m, '-force', '-quiet']).catch(() => {});
       }
     } catch {}
+    // …and any attachment of it with nothing mounted (an attach that failed
+    // half-way last time).
+    await letGoOf(this.p(DMG));
     let failed = '';
     try { failed = (await fsp.readFile(this.p('failed'), 'utf8')).trim(); } catch {}
     await fsp.rm(this.p('failed'), { force: true });
@@ -526,6 +557,7 @@ class Updater extends EventEmitter {
 }
 
 module.exports = {
+  devicesOf,
   Updater, bundleOf, whereProblem, allowedUrl, download, stageFromDmg, isNewer, mountsOf,
   SWAP_SCRIPT, STAGED, MARK, DIR,
 };

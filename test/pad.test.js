@@ -388,3 +388,149 @@ test('run directly, the server listens on this Mac only', (t) => {
   assert.ok(addrs.length, 'the server is listening');
   addrs.forEach((a) => assert.match(a, /^127\.0\.0\.1:\d+$/, 'bound to ' + a));
 });
+
+// ------------------------------------------------------- version history
+
+test('a version is kept every ten minutes or so of typing, not on every save', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'History', content: 'one' });
+  const id = c.body.document.id;
+  // The pad's own saves while you type say so (autosave).
+  const put = (content) => raw('PUT', '/api/documents/' + id, json, { content, autosave: true });
+  const versions = async () => (await raw('GET', '/api/documents/' + id + '/versions')).body.versions;
+  const file = path.join(DIR, 'docs', id + '.versions.json');
+  const age = (ms) => {
+    const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+    kept[0].keptAt -= ms; kept[0].at -= ms;
+    fs.writeFileSync(file, JSON.stringify(kept));
+  };
+  // A burst of typing: the note as it was before it is kept, once.
+  for (const t of ['one two', 'one two three', 'one two three four']) assert.strictEqual((await put(t)).code, 200);
+  let v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.content), ['one']);
+  assert.strictEqual(v[0].version, 1);
+  // Nine minutes on, still the same stretch of writing.
+  age(9 * 60 * 1000);
+  await put('five');
+  assert.strictEqual((await versions()).length, 1);
+  // Ten minutes on, the state being left is kept.
+  age(60 * 1000);
+  await put('six');
+  v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.content), ['five', 'one']);
+  assert.ok(v[0].keptAt > v[1].keptAt, 'newest first');
+  // Within the window again: not kept.
+  await put('seven');
+  assert.strictEqual((await versions()).length, 2);
+  // The words are what count: a rename keeps the words under their old name
+  // once, and nothing changed keeps nothing.
+  await raw('PUT', '/api/documents/' + id, json, { title: 'History, renamed' });
+  v = await versions();
+  assert.strictEqual(v.length, 3, 'a rename keeps what was there');
+  assert.strictEqual(v[0].title, 'History');
+  await raw('PUT', '/api/documents/' + id, json, { title: 'History, renamed' });
+  assert.strictEqual((await versions()).length, 3, 'nothing changed, nothing kept');
+});
+
+test('anything but your own typing always keeps the text it replaces', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Shared', content: 'base' });
+  const id = c.body.document.id;
+  const versions = async () => (await raw('GET', '/api/documents/' + id + '/versions')).body.versions.map((x) => x.content);
+  const doc = async () => (await raw('GET', '/api/documents/' + id)).body.document;
+  // You type (the first save keeps the original).
+  await raw('PUT', '/api/documents/' + id, json, { content: 'mine v1', autosave: true, baseVersion: 1 });
+  // Claude replaces it a minute later: your words are kept.
+  await raw('PUT', '/api/documents/' + id, json, { content: 'THEIR paragraph', baseVersion: (await doc()).version });
+  assert.deepStrictEqual(await versions(), ['mine v1', 'base']);
+  // Your next save had started from the old text: refused…
+  const stale = await raw('PUT', '/api/documents/' + id, json, { content: 'mine v1 more', autosave: true, baseVersion: 2 });
+  assert.strictEqual(stale.code, 409);
+  // …and "Keep mine" (no baseVersion) keeps theirs.
+  await raw('PUT', '/api/documents/' + id, json, { content: 'mine v1 more' });
+  assert.deepStrictEqual(await versions(), ['THEIR paragraph', 'mine v1', 'base']);
+  // The first typing save after someone else wrote keeps their text too.
+  await raw('PUT', '/api/documents/' + id, json, { content: 'Claude again', baseVersion: (await doc()).version });
+  await raw('PUT', '/api/documents/' + id, json, { content: 'Claude again, edited', autosave: true, baseVersion: (await doc()).version });
+  assert.deepStrictEqual((await versions()).slice(0, 2), ['Claude again', 'mine v1 more']);
+});
+
+test('a restore, and undoing it, add no copies of text already kept', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Undo', content: 'O' });
+  const id = c.body.document.id;
+  const versions = async () => (await raw('GET', '/api/documents/' + id + '/versions')).body.versions.map((x) => x.content);
+  await raw('PUT', '/api/documents/' + id, json, { content: 'A', autosave: true });
+  await raw('PUT', '/api/documents/' + id, json, { content: 'B' });          // someone else
+  assert.deepStrictEqual(await versions(), ['A', 'O']);
+  await raw('PUT', '/api/documents/' + id, json, { content: 'O' });          // restore O
+  assert.deepStrictEqual(await versions(), ['B', 'A', 'O']);
+  await raw('PUT', '/api/documents/' + id, json, { content: 'B' });          // undo the restore
+  assert.deepStrictEqual(await versions(), ['B', 'A', 'O'], 'O was already kept');
+});
+
+test("a note the pad starts keeps no stub of its first few letters", async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Gr', content: '# Gr', autosave: true });
+  const id = c.body.document.id;
+  await raw('PUT', '/api/documents/' + id, json, { content: '# Grocery run\n\nMilk.', autosave: true, baseVersion: 1 });
+  const v = (await raw('GET', '/api/documents/' + id + '/versions')).body.versions;
+  assert.deepStrictEqual(v, [], 'the start of the same stretch of writing');
+  // One Claude made is someone else's text: the pad's first save keeps it.
+  const m = await raw('POST', '/api/documents', json, { title: 'From Claude', content: 'Claude wrote this' });
+  await raw('PUT', '/api/documents/' + m.body.document.id, json, { content: 'Claude wrote this, and I added', autosave: true, baseVersion: 1 });
+  const mv = (await raw('GET', '/api/documents/' + m.body.document.id + '/versions')).body.versions.map((x) => x.content);
+  assert.deepStrictEqual(mv, ['Claude wrote this']);
+});
+
+test('a note written from blank keeps a version ten minutes in, and a wipe is always kept', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Essay', content: 'First', autosave: true });
+  const id = c.body.document.id;
+  const file = path.join(DIR, 'documents.json');
+  const versions = async () => (await raw('GET', '/api/documents/' + id + '/versions')).body.versions.map((x) => x.content);
+  const back = (ms) => {
+    const docs = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const d = docs.find((x) => x.id === id);
+    d.stretchAt -= ms; d.createdAt -= ms;
+    fs.writeFileSync(file, JSON.stringify(docs));
+  };
+  await raw('PUT', '/api/documents/' + id, json, { content: 'First words', autosave: true });
+  assert.deepStrictEqual(await versions(), [], 'the start of the stretch');
+  // Eleven minutes of steady writing later (each save moves contentAt, not the stretch).
+  back(11 * 60 * 1000);
+  await raw('PUT', '/api/documents/' + id, json, { content: 'First words, and more', autosave: true });
+  assert.deepStrictEqual(await versions(), ['First words']);
+  // Select all and type over it, a minute later: what was there is kept.
+  const long = 'x'.repeat(400);
+  await raw('PUT', '/api/documents/' + id, json, { content: long, autosave: true });
+  await raw('PUT', '/api/documents/' + id, json, { content: 'gone', autosave: true });
+  assert.deepStrictEqual((await versions())[0], long);
+  // An empty note is never a version.
+  const e = await raw('POST', '/api/documents', json, { title: 'Blank', content: '' });
+  await raw('PUT', '/api/documents/' + e.body.document.id, json, { content: 'Now words' });
+  assert.deepStrictEqual((await raw('GET', '/api/documents/' + e.body.document.id + '/versions')).body.versions, []);
+});
+
+test('a version is dated when its words were written, not when it was kept', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Dated', content: 'old words' });
+  const id = c.body.document.id;
+  const file = path.join(DIR, 'documents.json');
+  const docs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const d = docs.find((x) => x.id === id);
+  d.contentAt = Date.now() - 2 * 86400e3;          // written two days ago
+  fs.writeFileSync(file, JSON.stringify(docs));
+  await raw('PUT', '/api/documents/' + id, json, { content: 'new words', autosave: true });
+  const v = (await raw('GET', '/api/documents/' + id + '/versions')).body.versions[0];
+  assert.strictEqual(v.content, 'old words');
+  assert.ok(Date.now() - v.at > 86400e3, 'dated two days back');
+  assert.ok(Date.now() - v.keptAt < 60e3, 'kept just now');
+});
+
+test('at most 60 versions are kept, the oldest go first', async () => {
+  const c = await raw('POST', '/api/documents', json, { title: 'Long history', content: 'v0' });
+  const id = c.body.document.id;
+  const file = path.join(DIR, 'docs', id + '.versions.json');
+  const long = Array.from({ length: 60 }, (_, i) => ({ version: 60 - i, title: 'Long history', content: 'old ' + (60 - i), tags: [], at: Date.now() - (i + 1) * 3600e3 }));
+  fs.writeFileSync(file, JSON.stringify(long));
+  await raw('PUT', '/api/documents/' + id, json, { content: 'v1' });
+  const v = (await raw('GET', '/api/documents/' + id + '/versions')).body.versions;
+  assert.strictEqual(v.length, 60);
+  assert.strictEqual(v[0].content, 'v0');
+  assert.strictEqual(v[59].content, 'old 2', 'the oldest one went');
+});
