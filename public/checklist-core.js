@@ -58,6 +58,22 @@
 
   const isDone = (item, day) => !!(item.done && item.done[day]);
 
+  // The weekdays a schedule is on (0 is Sunday), and the schedule a set of
+  // weekdays is: a named one where it fits, so labels stay short.
+  function daysOf(r) {
+    if (!r) return [];
+    if (r.mode === 'daily') return [0, 1, 2, 3, 4, 5, 6];
+    if (r.mode === 'weekdays') return [1, 2, 3, 4, 5];
+    if (r.mode === 'weekends') return [0, 6];
+    return (r.days || []).slice().sort((a, b) => a - b);
+  }
+  function repeatFor(days) {
+    const d = days.slice().sort((a, b) => a - b);
+    const k = d.join();
+    const mode = k === '0,1,2,3,4,5,6' ? 'daily' : k === '1,2,3,4,5' ? 'weekdays' : k === '0,6' ? 'weekends' : 'custom';
+    return { mode, days: d };
+  }
+
   function scheduleOn(item, day) {
     const past = (item.pastRepeats || []).find((p) => day < p.until);
     return past || item.repeat;
@@ -69,13 +85,7 @@
   // failed to do.
   function isDue(item, day) {
     if (dayOf(item.createdAt) > day) return false;
-    const r = scheduleOn(item, day);
-    if (!r) return false;
-    const dow = new Date(day + 'T12:00:00').getDay();
-    if (r.mode === 'daily') return true;
-    if (r.mode === 'weekdays') return dow >= 1 && dow <= 5;
-    if (r.mode === 'weekends') return dow === 0 || dow === 6;
-    return (r.days || []).includes(dow);
+    return daysOf(scheduleOn(item, day)).includes(new Date(day + 'T12:00:00').getDay());
   }
 
   // Does this item show on the given day's list?
@@ -94,8 +104,12 @@
     const r = item.repeat;
     if (!r) return '';
     if (r.mode !== 'custom') return MODES[r.mode];
-    const d = (r.days || []).slice().sort();
+    const d = daysOf(r);
     if (!d.length) return 'Never';
+    if (d.length === 7) return MODES.daily;
+    // On most days, the shorter thing to read is the days it skips.
+    const skips = [0, 1, 2, 3, 4, 5, 6].filter((n) => !d.includes(n));
+    if (skips.length < d.length) return 'Skips ' + skips.map((n) => DAY_FULL[n]).join(' · ');
     return d.map((n) => DAY_FULL[n]).join(' · ');
   }
 
@@ -147,6 +161,6 @@
 
   return {
     MODES, DAY_NAMES, DAY_FULL,
-    dayOf, shiftDay, norm, isDone, scheduleOn, isDue, onDay, repeatLabel, setRepeat, history, streak,
+    dayOf, shiftDay, norm, isDone, daysOf, repeatFor, scheduleOn, isDue, onDay, repeatLabel, setRepeat, history, streak,
   };
 });

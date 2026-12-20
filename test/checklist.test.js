@@ -183,6 +183,43 @@ test('the page loads the shared rules instead of keeping its own copy', () => {
   assert.ok(!/mode === 'weekdays'/.test(html), 'a second copy of the rules would drift');
 });
 
+// ---- the Checklist page -----------------------------------------------------
+test('a schedule reads as the weekdays it is on, and back', () => {
+  assert.deepStrictEqual(C.daysOf({ mode: 'daily' }), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepStrictEqual(C.daysOf({ mode: 'weekdays' }), [1, 2, 3, 4, 5]);
+  assert.deepStrictEqual(C.daysOf({ mode: 'weekends' }), [0, 6]);
+  assert.deepStrictEqual(C.daysOf({ mode: 'custom', days: [5, 1, 3] }), [1, 3, 5]);
+  assert.deepStrictEqual(C.daysOf(null), []);
+  assert.deepStrictEqual(C.repeatFor([6, 5, 4, 3, 2, 1, 0]), { mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6] });
+  assert.strictEqual(C.repeatFor([5, 4, 3, 2, 1]).mode, 'weekdays');
+  assert.strictEqual(C.repeatFor([6, 0]).mode, 'weekends');
+  assert.deepStrictEqual(C.repeatFor([3, 1]), { mode: 'custom', days: [1, 3] });
+});
+
+test('a routine on most days reads as the days it skips', () => {
+  const label = (days) => ckRepeatLabel(mk({ repeat: { mode: 'custom', days } }));
+  assert.strictEqual(label([1, 2, 3, 4, 5, 6]), 'Skips Sun');
+  assert.strictEqual(label([1, 2, 4, 5]), 'Skips Sun · Wed · Sat');
+  assert.strictEqual(label([5, 1, 3]), 'Mon · Wed · Fri');
+  assert.strictEqual(label([0, 1, 2, 3, 4, 5, 6]), 'Every day');
+});
+
+test('the Checklist page is a page like the others', () => {
+  assert.match(html, /data-page="checklist"/);
+  assert.match(html, /id="page-checklist"/);
+  assert.match(html, /const PAGES = \[[^\]]*'checklist'/);
+  assert.match(html, /\['checklist', 'Checklist'\]/);
+  assert.match(html, /if \(name === 'checklist'\) renderChecklistPage\(\)/);
+});
+
+test('the page draws from the shared rules and saves through the safe path', () => {
+  const body = html.slice(html.indexOf('function renderChecklistPage'), html.indexOf('// end of the Checklist page'));
+  for (const fn of ['Checklist.history(', 'Checklist.streak(', 'Checklist.setRepeat(', 'Checklist.daysOf(',
+    'Checklist.repeatFor(', 'ckMutate(']) assert.ok(body.includes(fn), fn);
+  const mutate = html.slice(html.indexOf('function ckMutate'), html.indexOf('function ckToggle'));
+  assert.match(mutate, /ckRefresh\(\)/, 'a change anywhere repaints the page too');
+});
+
 // ---- the page writes the checklist without wiping what Claude wrote ------
 // Claude writes checklist.json too, and the page may not have noticed yet: it
 // does not look while you type. This runs the page's real save path against a
@@ -198,7 +235,7 @@ function pageSaves(server, opts) {
     if (opts && opts.failRead) throw new Error('offline');
     return { ok: true, json: async () => ({ value: server }) };
   };
-  const page = new Function('fetch', 'normChecklist', 'renderChecklist', 'flash', 'knownRev',
+  const page = new Function('fetch', 'normChecklist', 'ckRefresh', 'flash', 'knownRev',
     'let checklist = [];\n' + src + '\nreturn { ckMutate };')(fetch, normChecklist, () => {}, () => {}, { stores: {} });
   return { page, puts };
 }

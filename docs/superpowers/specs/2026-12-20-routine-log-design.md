@@ -20,9 +20,13 @@ look-back at all).
   and can be changed later. A change applies from that day on: past days keep
   the schedule they had, so widening a schedule never turns old days into
   misses or breaks a streak.
-- **Look-back:** a "14 days" switch on the checklist card shows each routine
-  as 14 day cells plus a streak. Click a cell to tick a forgotten day. An
-  "Add a routine" row adds a repeating item.
+- **A Checklist page** (nav, beside Gym; can be switched off in Settings like
+  the others): every routine as a row with its days as S M T W T F S toggles
+  (click a day to make it a skip day or not), the last 14 days (click one to
+  tick it), its streak, and remove. A name is renamed by clicking it. "Add a
+  routine" adds one that is on every day. Pending one-offs are listed below.
+- **Today keeps its quick tick list** for the day, with a link to the page.
+  (Decided 2026-12-20: keep both, rather than moving everything to the page.)
 - **MCP tools:** `list_checklist`, `add_checklist_item`,
   `update_checklist_item`, `tick_checklist_item`, `checklist_history`. None
   delete.
@@ -39,5 +43,5 @@ look-back at all).
 Categories, amounts, reminders, deleting through Claude.
 
 ## Delivery
-Three PRs into `main`, each under ~400 changed lines: core rules → MCP tools
-→ look-back UI.
+Four PRs into `main`, each under ~400 changed lines: core rules → MCP tools
+→ Checklist page; and, on its own, the app version always shown in the header.

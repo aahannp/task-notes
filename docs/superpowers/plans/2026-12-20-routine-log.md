@@ -95,18 +95,26 @@ Replace `lift()` with `require('../public/checklist-core.js')`; existing tests k
 
 **Commit title:** `Claude can read, add, tick and reschedule the checklist`.
 
-## PR 3 — `feat/routine-lookback` (stacked on PR 2)
+## PR 3 — `feat/routine-page` (stacked on PR 2)
 
-### Task 3: 14-day look-back, add a routine, edit skip days
+Replaces the earlier `feat/routine-lookback` (a 14-day switch on Today), dropped when the user asked for a page.
 
-**Files:** Modify `public/index.html` (checklist card markup, `renderChecklist`, `ckInit`, CSS beside `/* ---- Checklist ----`), `public/checklist-core.js` (`repeatLabel` only); Test: `test/checklist.test.js`.
+### Task 3: The Checklist page
 
-- Header switch `Today | 14 days` (`#ckViewToday`, `#ckView14`); `ckView` in memory.
-- 14-day view: each routine existing by today → name, 14 cell buttons from `Checklist.history(item, iso(new Date()), 14)` (`data-ckcell="<id>|<day>"`, `off` cells before creation disabled), streak. Click toggles that day's tick.
-- In 14-day view the add row defaults to repeat on, placeholder `Add a routine…`.
-- Clicking a `↻` badge (`data-ckedit="<id>"`) opens an inline editor: the four modes + seven day buttons; Save calls `Checklist.setRepeat(item, r, iso(new Date()))`, `saveChecklist()`, re-render.
-- `repeatLabel` for custom with 4+ days → `Skips Sun · Sat` (the off days). Test: `repeatLabel(norm({repeat:{mode:'custom',days:[1,2,3,4,5,6]}})) === 'Skips Sun'`; 3 days or fewer unchanged.
-- Wiring tests (string checks on index.html, like the existing `load()` one): `renderChecklist` branches on `ckView`; the editor calls `Checklist.setRepeat`.
-- Verify in the browser: `PORT=4399 TASKNOTES_DATA=<tmp> node server.js`, open `http://localhost:4399`, add a routine, tick past cells, edit skip days, check the streak.
+**Files:** Modify `public/index.html` (nav button, `PAGES`, `SETTING_PAGES`, `openPage`, `#page-checklist` markup, CSS, page renderer, a link on the Today card), `public/checklist-core.js`; Test: `test/checklist.test.js`.
 
-**Commit title:** `Fourteen days of your routine at a glance, and skip days you can change`.
+**Interfaces — Produces:** `Checklist.daysOf(repeat) → number[]` (due weekdays, sorted), `Checklist.repeatFor(days) → {mode, days}` (all seven → daily, Mon–Fri → weekdays, Sat+Sun → weekends, else custom); `repeatLabel` reads "Skips …" when fewer days are off than on, and "Every day" for all seven. **Consumes:** `ckMutate` from PR 2; `history`, `streak`, `setRepeat`.
+
+- Nav **Checklist** (`i-tasks`), `PAGES` + `SETTING_PAGES` entry `checklist`, `openPage` → `renderChecklistPage()`.
+- Each routine row: name (click → rename), seven day toggles (click → `setRepeat(c, repeatFor(days), today)`; the last day cannot be switched off), 14 cells (click → tick that day; before creation disabled), streak, remove.
+- Add a routine (every day, created now). Pending one-offs listed with a tick.
+- `ckMutate` re-renders the page too, so a change anywhere shows everywhere.
+- Today card: an "All routines" link that opens the page (hidden when the page is switched off).
+- Tests: `daysOf`/`repeatFor` round-trip; labels incl. all seven days; wiring: the page renderer uses `Checklist.history`, `Checklist.streak`, `Checklist.setRepeat`, and goes through `ckMutate`.
+- Verify in the browser on throwaway data.
+
+## PR 4 — `feat/version-label` (from `main`)
+
+### Task 4: The version is always in the header
+
+`renderVerPill` shows `v<current>` when there is nothing to do, and keeps "Restart to update" / "Update available" when there is. Test: wiring check that the pill is not hidden when idle.
