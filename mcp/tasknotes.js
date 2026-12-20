@@ -259,6 +259,183 @@ async function pickFood(a) {
   return null;
 }
 
+// -------------------------------------------------------------------- gym
+//
+// Workouts imported from Hevy (its CSV export; there is no API without Pro),
+// and ones logged by hand. Reading is the rule: an imported workout is never
+// changed here, since the next import would only undo it. The one write is
+// log_workout, a new workout typed in — it never touches an imported one.
+// The server does the arithmetic (gym.js); this only puts it into words.
+const GYM_STEPS = 'in the Hevy app go to Profile → Settings (gear) → '
+  + 'Export & Import Data → Export Workouts, send the CSV to this Mac (AirDrop puts it in Downloads), then in Task Notes '
+  + 'open the Gym page → Import from Hevy (or drop the file on the page).';
+const GYM_HOW = 'No workouts imported yet. To bring them in: ' + GYM_STEPS + ' Importing again later adds only what is new.';
+// gym.json is there but will not parse. Saying "never imported" would be
+// wrong, and the cure is the same import.
+const GYM_UNREADABLE = 'The saved workouts could not be read (gym.json in the Task Notes data folder is damaged), so there is '
+  + 'nothing to show right now. Importing the Hevy export again restores them: ' + GYM_STEPS;
+async function gymGet(p) {
+  try { return await api('GET', '/api/gym' + p); } catch (e) {
+    // A copy of the app started before the Gym page existed answers a bare 404.
+    if (/HTTP 404$/.test(e.message)) {
+      throw new Error('This copy of Task Notes has no Gym page yet. Quit and reopen the app (or update it), then try again.');
+    }
+    throw e;
+  }
+}
+const G_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const G_DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const gDow = (d) => G_DOW[new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay()];
+// "Tue 16 Dec 2026"; "16 Dec 2026" with { plain: true }; "16 Dec" with { short: true }.
+function gDate(d, o) {
+  if (!d) return '?';
+  const s = +d.slice(8, 10) + ' ' + G_MON[+d.slice(5, 7) - 1];
+  if (o && o.short) return s;
+  return (o && o.plain ? '' : gDow(d) + ' ') + s + ' ' + d.slice(0, 4);
+}
+const gDays = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10))
+  - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86400000);
+function gAgo(d) {
+  const n = gDays(d, today());
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago';
+}
+const gHours = (m) => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' m' : ''));
+const gNum = (n) => (n == null ? '?' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 }));
+const gClock = (sec) => (sec < 60 ? Math.round(sec) + ' s' : Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0'));
+const gLine = (s) => String(s || '').replace(/\s*\n+\s*/g, ' / ').trim();
+// What an exercise is measured in — the same rule as gym.js.
+function gKind(sets) {
+  if (sets.some((s) => s.kg > 0)) return 'weight';
+  if (sets.some((s) => s.reps > 0)) return 'reps';
+  if (sets.some((s) => s.km > 0)) return 'distance';
+  if (sets.some((s) => s.sec > 0)) return 'time';
+  return 'weight';
+}
+// 30×10 · bw×12 · 1:30 · 2.4 km in 12:05 — then what kind of set it was.
+// With units, 30 kg × 10 and bw × 12: what log_workout says it saved, so a
+// set misread ("3x10" as 3 kg) shows.
+function gSet(s, kind, units) {
+  let t;
+  const by = units ? ' × ' : '×';
+  if (kind === 'time') t = s.sec != null ? gClock(s.sec) : '?';
+  else if (kind === 'distance') t = (s.km != null ? s.km + ' km' : '?') + (s.sec ? ' in ' + gClock(s.sec) : '');
+  else if (s.kg != null) t = s.reps != null ? gNum(s.kg) + (units ? ' kg' : '') + by + s.reps : gNum(s.kg) + ' kg';
+  else if (s.reps != null) t = 'bw' + by + s.reps;
+  else t = s.sec ? gClock(s.sec) : '—';
+  if ((kind === 'weight' || kind === 'reps') && s.sec && (s.kg != null || s.reps != null)) t += ' for ' + gClock(s.sec);
+  if (kind !== 'distance' && s.km) t += ' · ' + s.km + ' km';
+  const marks = [];
+  if (s.type === 'warmup') marks.push('warm-up');
+  else if (s.type === 'dropset') marks.push('drop');
+  else if (s.type && s.type !== 'normal') marks.push(s.type);
+  if (s.rpe != null) marks.push('RPE ' + s.rpe);
+  return t + (marks.length ? ' (' + marks.join(', ') + ')' : '');
+}
+const gSets = (sets, units) => { const k = gKind(sets); return sets.map((s) => gSet(s, k, units)).join(', '); };
+const gBest = (b, kind) => (b ? gSet(Object.assign({}, b, { type: 'normal', rpe: null }), kind) : '—');
+
+// log_workout: matching a loosely said exercise to one already done is the
+// same arithmetic as the Gym page's, so it comes from gym.js itself.
+const GymCore = require('../gym');
+const g2 = (n) => String(n).padStart(2, '0');
+
+// "18:30", "6:30 pm", "6pm" → "HH:mm", or null.
+function gTime(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  let m = /^(\d{1,2})[:.](\d{2})$/.exec(s);
+  if (m) return +m[1] <= 23 && +m[2] <= 59 ? g2(+m[1]) + ':' + m[2] : null;
+  m = /^(\d{1,2})(?:[:.](\d{2}))? ?([ap])\.?m\.?$/.exec(s);
+  if (!m || +m[1] < 1 || +m[1] > 12 || +(m[2] || 0) > 59) return null;
+  const h = (+m[1] % 12) + (m[3] === 'p' ? 12 : 0);
+  return g2(h) + ':' + (m[2] || '00');
+}
+
+// "60s", "90 sec", "2 min", "1:30" → seconds, or null. A bare "m" is not
+// minutes: "500m" on a rower is metres (see the distances below).
+function gSecs(s) {
+  let m = /^(\d+(?:\.\d+)?) ?(?:s|secs?|seconds?)$/.exec(s);
+  if (m) return +m[1];
+  m = /^(\d+(?:\.\d+)?) ?(?:mins?|minutes?)$/.exec(s);
+  if (m) return +m[1] * 60;
+  m = /^(\d+):([0-5]\d)$/.exec(s);
+  return m ? +m[1] * 60 + +m[2] : null;
+}
+const G_KINDS = [[/^(?:w|wu|warm[ -]?ups?)$/, 'warmup'], [/^(?:f|fail|failure)$/, 'failure'],
+  [/^(?:d|drop|drop[ -]?set)$/, 'dropset'], [/^(?:n|normal)$/, 'normal']];
+const gKindWord = (w) => { const k = G_KINDS.find(([re]) => re.test(w)); return k ? k[1] : null; };
+
+// Shorthand sets, one per comma (or semicolon, or line): "30x10" is kg × reps
+// and "30x10x3" three of them; "bw x 12", "x12" or "12 reps" bodyweight reps;
+// "60s", "2 min" or "1:30" a hold; "2.4 km", "500m" or "1 mi" (or "… in
+// 12:05") a distance; "20 kg x 60s" a loaded carry. lb is turned into kg. A
+// kind before or after a set — w / warm-up, f / failure, d / drop — and "@8"
+// for RPE. What could mean two things is refused rather than guessed at:
+// "32,5x6" must not quietly become 32 reps, nor "20m" be minutes or metres.
+// measured is how the exercise has been measured so far (gym.js kindOf), if
+// it has been done: done only without weight (at bodyweight, timed or by
+// distance), "3x10" is far likelier 3 sets of 10 than 3 kg, so a light weight
+// with no unit there is asked about.
+function gParseSets(text, exName, measured) {
+  const bad = (bit) => new Error('Could not read “' + bit + '” in the sets for ' + exName + '. Write them like '
+    + '"30x10, 30x8, 32.5x6" (kg × reps), "bw x 12", "60s" or "2 km in 12:00" — with w, f or d after a set for warm-up, failure or drop.');
+  const out = [];
+  String(text).split(/[,;\n]+/).forEach((raw) => {
+    let s = raw.trim().toLowerCase().replace(/[×*]/g, 'x').replace(/\s+/g, ' ');
+    if (!s) return;
+    let type = 'normal', rpe = null, m;
+    const kind = (w) => { const k = gKindWord(w); if (k) type = k; return !!k; };
+    m = / ?(?:@ ?(?:rpe ?)?|\brpe ?)(\d+(?:\.\d+)?)$/.exec(s);
+    if (m) { rpe = +m[1]; s = s.slice(0, m.index).trim(); }
+    if ((m = / ?[([] ?([a-z -]+?) ?[)\]]$/.exec(s)) && kind(m[1])) s = s.slice(0, m.index);
+    else if ((m = / ([a-z]+(?:[ -]?(?:up|set))?)$/.exec(s)) && kind(m[1])) s = s.slice(0, m.index);
+    else if ((m = /\d([wfd])$/.exec(s)) && kind(m[1])) s = s.slice(0, -1);
+    if (type === 'normal' && (m = /^([a-z]+(?:[ -]?(?:up|set))?) ?[: ] ?/.exec(s)) && kind(m[1])) s = s.slice(m[0].length);
+    s = s.trim();
+    const kgOf = (n, unit) => (/^b/.test(n) ? null : /^lb/.test(unit || '') ? Math.round(+n * 0.45359237 * 10) / 10 : +n);
+    let sets = null;
+    if ((m = /^(bw|body ?weight|\d+(?:\.\d+)?) ?(kgs?|lbs?)? ?x ?(\d+(?:\.\d+)?) ?(?:reps?)?(?: ?x ?(\d+))?$/.exec(s))) {
+      const n = m[4] ? +m[4] : 1;
+      if (n < 1 || n > 50) throw bad(raw.trim());
+      if (!m[2] && /^\d+$/.test(m[1]) && +m[1] <= 10 && measured && measured !== 'weight') {
+        throw new Error('“' + raw.trim() + '” reads as ' + +m[1] + ' kg × ' + m[3] + ' reps, but ' + exName + ' has never been done with weight. '
+          + 'For ' + +m[1] + ' sets of ' + m[3] + ' at bodyweight, write "bw x ' + m[3] + ' x ' + +m[1] + '"; if ' + +m[1] + ' kg really was added, write "' + +m[1] + 'kg x ' + m[3] + '".');
+      }
+      sets = Array.from({ length: n }, () => ({ kg: kgOf(m[1], m[2]), reps: +m[3] }));
+    } else if ((m = /^(bw|body ?weight|\d+(?:\.\d+)?) ?(kgs?|lbs?)? ?x ?(.+)$/.exec(s)) && gSecs(m[3]) != null) {
+      sets = [{ kg: kgOf(m[1], m[2]), sec: gSecs(m[3]) }];
+    } else if ((m = /^(?:(\d+) ?reps?|x ?(\d+))$/.exec(s))) {
+      sets = [{ reps: +(m[1] || m[2]) }];
+    } else if (gSecs(s) != null) {
+      sets = [{ sec: gSecs(s) }];
+    } else if ((m = /^(\d+(?:\.\d+)?) ?(km|k|mi|miles?|m|meters?|metres?)(?: in (.+))?$/.exec(s)) && (!m[3] || gSecs(m[3]) != null)) {
+      // "500m" is metres. Under 100 with nothing after it, "20m" could as
+      // well be minutes: asked, not guessed.
+      if (m[2] === 'm' && !m[3] && +m[1] < 100) {
+        throw new Error('Is “' + raw.trim() + '” for ' + exName + ' minutes or metres? Write "' + m[1] + ' min" for a time, or "' + m[1] + ' metres" for a distance.');
+      }
+      const km = /^mi/.test(m[2]) ? Math.round(+m[1] * 1.609344 * 100) / 100 : /^m/.test(m[2]) ? +m[1] / 1000 : +m[1];
+      sets = [m[3] ? { km, sec: gSecs(m[3]) } : { km }];
+    }
+    if (!sets) throw bad(raw.trim());
+    sets.forEach((x) => out.push(Object.assign(x, { type }, rpe != null ? { rpe } : {})));
+  });
+  if (!out.length) throw new Error('No sets for ' + exName + '. Write them like "30x10, 30x8, 32.5x6" (kg × reps).');
+  return out;
+}
+// An exercise's sets as given: shorthand, or a list of { kg, reps, … } (a
+// string in the list is shorthand too).
+function gSetsIn(v, exName, measured) {
+  if (typeof v === 'string') return gParseSets(v, exName, measured);
+  if (!Array.isArray(v) || !v.length) throw new Error('No sets for ' + exName + '. Give them as "30x10, 30x8" or as [{ kg, reps }].');
+  const out = [];
+  v.forEach((s) => {
+    if (typeof s === 'string') out.push(...gParseSets(s, exName, measured));
+    else if (s && typeof s === 'object') out.push(pick(s, ['kg', 'reps', 'type', 'sec', 'km', 'rpe']));
+    else throw new Error('A set for ' + exName + ' is neither { kg, reps } nor shorthand like "30x10".');
+  });
+  return out;
+}
+
 // --------------------------------------------------------- removed features
 //
 // Pages taken out of the app for good on 2026-12-18 (the GONE set in
@@ -1715,6 +1892,294 @@ const TOOLS = [
       if (p.supported === false) throw new Error('playback control only works on macOS');
       if (!p.ok) throw new Error('Spotify would not start it — is the desktop app running?');
       return 'Playing ' + said + '.';
+    },
+  },
+
+  // -------------------------------------------------------------------- gym
+  //
+  // Read-only. Workouts come from the Hevy export, imported on the Gym page.
+  {
+    name: 'gym_summary',
+    description: "Training at a glance, from workouts imported from Hevy (and any logged by hand): the last few weeks (workouts, time, which days), the last workout, the weekly streak, workouts a week year by year, and lifts trending up or down (last 4 weeks against the 8 before). Start here for 'how is my training going' or 'how often do I lift'.",
+    inputSchema: { type: 'object', properties: { weeks: { type: 'number', description: 'Weeks to show, this one first. Defaults to 4.' } } },
+    async run(a) {
+      const n = Math.max(1, Math.min(52, Math.round(Number(a.weeks) || 4)));
+      const s = await gymGet('/summary?weeks=' + n);
+      if (s.corrupt) return GYM_UNREADABLE;
+      if (!s.total) return GYM_HOW;
+      const out = [s.total + ' workouts ' + (s.manual ? '(' + s.manual + ' added by hand)' : 'from Hevy') + ', '
+        + gDate(s.first, { plain: true }) + ' – ' + gDate(s.latest, { plain: true })
+        + (s.importedAt ? ' · last imported ' + gDate(iso(new Date(s.importedAt)), { short: true }) : '')];
+      const L = s.last;
+      if (L) {
+        out.push('Last workout: ' + L.title + ' — ' + gDate(L.date) + ', ' + L.start.slice(11)
+          + (L.minutes != null ? ' · ' + gHours(L.minutes) : '') + ' · ' + L.exercises + ' exercise' + (L.exercises === 1 ? '' : 's')
+          + ', ' + L.sets + ' set' + (L.sets === 1 ? '' : 's') + ' (' + gAgo(L.date) + ')', '  ' + L.names.join(', '));
+      }
+      out.push('', 'Weeks (Mon–Sun):');
+      s.weeks.forEach((w, k) => out.push('- ' + (k === 0 ? 'This week' : k === 1 ? 'Last week' : 'Week of ' + gDate(w.start, { short: true })) + ': '
+        + (w.workouts ? w.workouts + ' workout' + (w.workouts === 1 ? '' : 's') + ' · ' + gHours(w.minutes) + ' · ' + w.days.map(gDow).join(', ') : 'none')));
+      out.push('Streak: ' + s.streakWeeks + ' week' + (s.streakWeeks === 1 ? '' : 's') + ' in a row with at least one workout.');
+      // Workouts a week, year by year: this year so far, the first from the
+      // first workout.
+      if (s.years && s.years.length) {
+        out.push('Per week: ' + s.years.map((y) => y.year + ' ' + y.perWeek.toFixed(1)
+          + (y.current || y.partial ? ' (' + [y.current ? 'so far' : '', y.partial ? 'from ' + gDate(y.from, { short: true }) : '']
+            .filter(Boolean).join(', ') + ')' : '')).join(' · '));
+      }
+      const t = s.trending || { up: [], down: [] };
+      // A percentage only where it says the same as the list it is in.
+      const row = (r, sign) => {
+        const k = r.from.kg > 0 || r.to.kg > 0 ? 'weight' : 'reps';
+        const pct = r.pct == null || Math.sign(r.pct) !== sign ? '' : (r.pct > 0 ? '+' : '') + r.pct + '%';
+        return '- ' + r.title + ': ' + gBest(r.from, k) + ' → ' + gBest(r.to, k) + ' ('
+          + (r.by === 'e1rm' ? 'est. 1RM ' + gNum(r.from.e1rm) + ' → ' + gNum(r.to.e1rm) + ' kg' : 'top set') + (pct ? ', ' + pct : '') + ')';
+      };
+      const section = (list, label, sign) => {
+        if (!list.length) return;
+        out.push(label + ':');
+        list.slice(0, 6).forEach((r) => out.push(row(r, sign)));
+        if (list.length > 6) out.push('  … and ' + (list.length - 6) + ' more');
+      };
+      out.push('');
+      if (!t.up.length && !t.down.length) out.push('Lifts: nothing moved more than 2.5% (last 4 weeks against the 8 before).');
+      else {
+        out.push('Lifts, last 4 weeks (since ' + gDate(t.since, { short: true }) + ') against the 8 before — by best est. 1RM, or top set for high-rep and bodyweight work:');
+        section(t.up, 'Up', 1);
+        section(t.down, 'Down', -1);
+      }
+      return out.join('\n');
+    },
+  },
+  {
+    name: 'list_workouts',
+    description: 'Workouts imported from Hevy, newest first, with every exercise and its sets as kg×reps — "Incline Bench Press (Dumbbell): 27.5×17 (warm-up), 30×10, 30×7, 30×8" (bw = bodyweight; failure and drop sets are marked). Filter by dates, or by exercise named loosely ("bench" finds every bench press, and then only those exercises are shown).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'YYYY-MM-DD, the first day to include.' },
+        to: { type: 'string', description: 'YYYY-MM-DD, the last day to include.' },
+        limit: { type: 'number', description: 'How many workouts. Defaults to 10, at most 50.' },
+        exercise: { type: 'string', description: 'Only workouts with this exercise.' },
+      },
+    },
+    async run(a) {
+      const from = theDay(a.from, 'from'), to = theDay(a.to, 'to');
+      const limit = Math.max(1, Math.min(50, Math.round(Number(a.limit) || 10)));
+      const ex = a.exercise == null ? '' : String(a.exercise).trim();
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (from) qs.set('from', from);
+      if (to) qs.set('to', to);
+      if (ex) qs.set('exercise', ex);
+      const r = await gymGet('?' + qs.toString());
+      if (r.corrupt) return GYM_UNREADABLE;
+      if (!r.total) return GYM_HOW;
+      const names = r.exercises || [];
+      if (ex && !names.length) return 'No exercise matches “' + ex + '”. exercise_progress with a rough name, or list_workouts without a filter, shows what there is.';
+      const only = ex ? new Set(names.map((t) => t.toLowerCase())) : null;
+      const which = ex ? ' with ' + (names.length > 4 ? names.slice(0, 4).join(', ') + ' and ' + (names.length - 4) + ' more' : names.join(', ')) : '';
+      const range = from || to ? (from && to ? ' from ' + from + ' to ' + to : from ? ' since ' + from : ' up to ' + to) : '';
+      if (!r.workouts.length) return 'No workouts' + which + range + '.';
+      const out = ['Showing ' + r.workouts.length + ' of ' + r.matched + ' workout' + (r.matched === 1 ? '' : 's') + which + range + ', newest first.'];
+      r.workouts.forEach((w) => {
+        const min = w.end ? gDays(w.start.slice(0, 10), w.end.slice(0, 10)) * 1440
+          + (+w.end.slice(11, 13) * 60 + +w.end.slice(14, 16)) - (+w.start.slice(11, 13) * 60 + +w.start.slice(14, 16)) : null;
+        out.push('', w.title + ' — ' + gDate(w.start.slice(0, 10)) + ', ' + w.start.slice(11)
+          + (min != null && min >= 0 && min <= 1440 ? ' · ' + min + ' min' : '') + '  [' + w.id + ']');
+        if (w.description) out.push('  “' + gLine(w.description) + '”');
+        const shown = only ? w.exercises.filter((e) => only.has(e.title.toLowerCase())) : w.exercises;
+        shown.forEach((e) => out.push('  ' + e.title + ': ' + gSets(e.sets) + (e.notes ? ' — note: ' + gLine(e.notes) : '')));
+        const rest = w.exercises.length - shown.length;
+        if (rest) out.push('  (+' + rest + ' other exercise' + (rest === 1 ? '' : 's') + ')');
+      });
+      if (r.matched > r.workouts.length) out.push('', (r.matched - r.workouts.length) + ' older not shown — raise limit, or narrow with from / to.');
+      return out.join('\n');
+    },
+  },
+  {
+    name: 'exercise_progress',
+    description: "One exercise over time, from Hevy: first → latest best set, personal records, best estimated 1RM, and recent sessions with every set. Name it loosely ('incline db press', 'lat pulldown') — the closest match is used, and named.",
+    inputSchema: {
+      type: 'object',
+      required: ['exercise'],
+      properties: {
+        exercise: { type: 'string', description: 'The exercise, e.g. "Incline Bench Press (Dumbbell)" or just "incline bench".' },
+        limit: { type: 'number', description: 'Recent sessions to list. Defaults to 8, at most 40.' },
+      },
+    },
+    async run(a) {
+      const q = need(a, 'exercise');
+      const n = Math.max(1, Math.min(40, Math.round(Number(a.limit) || 8)));
+      let h;
+      try { h = await gymGet('/exercise?name=' + encodeURIComponent(q)); } catch (e) {
+        if (/^No workouts imported yet/.test(e.message)) return GYM_HOW;
+        if (/^The saved workouts could not be read/.test(e.message)) return GYM_UNREADABLE;
+        if (/^No exercise matches/.test(e.message)) {
+          const list = await gymGet('/exercises');
+          return 'Nothing matches “' + q + '”. Done most recently: ' + list.slice(0, 15).map((x) => x.title).join(', ') + '.';
+        }
+        throw e;
+      }
+      const kind = h.kind;
+      const weighted = kind === 'weight';
+      const hist = h.history.filter((x) => x.best).reverse();   // oldest first
+      const out = [h.title + ' — ' + h.workouts + ' session' + (h.workouts === 1 ? '' : 's') + ', '
+        + gDate(h.first, { plain: true }) + ' → ' + gDate(h.last, { plain: true }) + ' (last ' + gAgo(h.last) + ')'];
+      if (!h.exact) out.push('(closest match for “' + q + '”' + (h.alternatives.length ? '; also close: ' + h.alternatives.slice(0, 3).join(', ') : '') + ')');
+      const metric = kind === 'time' ? 'sec' : kind === 'distance' ? 'km' : kind === 'reps' ? 'reps' : 'kg';
+      if (hist.length > 1) {
+        const f = hist[0], l = hist[hist.length - 1];
+        const d = (l.best[metric] || 0) - (f.best[metric] || 0);
+        const unit = { kg: ' kg', reps: ' reps', sec: ' s', km: ' km' }[metric];
+        out.push('First → latest best set: ' + gBest(f.best, kind) + ' (' + gDate(f.date, { plain: true }) + ') → '
+          + gBest(l.best, kind) + ' (' + gDate(l.date, { plain: true }) + ')'
+          + (d ? ', ' + (d > 0 ? '+' : '') + gNum(d) + unit : ', same ' + (metric === 'kg' ? 'weight' : metric))
+          + (weighted && f.e1rm && l.e1rm ? ' · est. 1RM ' + gNum(f.e1rm) + ' → ' + gNum(l.e1rm) + ' kg' : ''));
+      }
+      if (h.best) {
+        out.push('Best set: ' + gBest(h.best, kind) + ' on ' + gDate(h.best.date, { plain: true })
+          + (h.best1RM ? ' · best est. 1RM ' + gNum(h.best1RM.value) + ' kg on ' + gDate(h.best1RM.date, { plain: true }) : ''));
+      }
+      // A record is a session whose best beat every one before it.
+      const prs = [];
+      let top = -Infinity;
+      hist.forEach((x) => { const v = x.best[metric] || 0; if (v > top) { top = v; prs.push(x); } });
+      if (prs.length > 1) {
+        const what = { kg: 'heavier', reps: 'more reps', sec: 'longer', km: 'further' }[metric];
+        out.push('Records (' + what + ' than ever before): ' + (prs.length - 1) + ' since the first session — '
+          + (prs.length > 6 ? '… ' : '') + prs.slice(-6).map((x) => gBest(x.best, kind) + ' (' + gDate(x.date, { plain: true }) + ')').join(' → '));
+      }
+      out.push('', 'Recent sessions, newest first:');
+      h.history.slice(0, n).forEach((x) => out.push('- ' + gDate(x.date) + ' (' + x.workoutTitle + '): ' + gSets(x.sets)
+        + (x.best && weighted ? ' · best ' + gBest(x.best, kind) : '')
+        + (x.e1rm != null ? ' · est. 1RM ' + gNum(x.e1rm) + ' kg' : '')
+        + (weighted && x.volume ? ' · volume ' + gNum(x.volume) + ' kg' : '')));
+      if (h.history.length > n) out.push('… ' + (h.history.length - n) + ' earlier session' + (h.history.length - n === 1 ? '' : 's') + ' (raise limit to see them)');
+      return out.join('\n');
+    },
+  },
+  {
+    name: 'log_workout',
+    write: true,
+    description: 'Log a workout by hand — one not tracked in Hevy, or not exported yet. Each exercise with its sets, as shorthand '
+      + '"30x10, 30x8, 32.5x6" (kg × reps — the first number is always kilos; "30x10x3" is three sets of 30 kg × 10, and 3 sets of 10 at bodyweight is "bw x 10 x 3"; '
+      + 'also "bw x 12", "60s", "2 min", "2 km in 12:00", "500m" (metres); w / f / d after a set for warm-up, failure, drop) '
+      + 'or as a list of { kg, reps, type }. Exercise names are matched to ones already done ("incline db press" → Incline Bench Press (Dumbbell)); '
+      + 'a new or unclear name is kept as written, and the answer says which. It shows on the Gym page marked as added by hand and counts like any other. '
+      + 'Give the real start time and length when known: if a later Hevy import holds the same workout (one whose time overlaps this one), it replaces this copy; '
+      + 'one at another time that only looks the same is left, and the import names it as a possible duplicate.',
+    inputSchema: {
+      type: 'object',
+      required: ['exercises'],
+      properties: {
+        title: { type: 'string', description: 'What it was, e.g. "chest tri". Defaults to "Workout".' },
+        date: { type: 'string', description: 'YYYY-MM-DD. Defaults to today.' },
+        time: { type: 'string', description: 'When it started, HH:mm (24-hour). Defaults to now minus the duration.' },
+        durationMin: { type: 'number', description: 'How long it took, in minutes. Defaults to 60.' },
+        notes: { type: 'string', description: 'A note on the workout as a whole.' },
+        exercises: {
+          type: 'array',
+          description: 'In the order done.',
+          items: {
+            type: 'object',
+            required: ['name', 'sets'],
+            properties: {
+              name: { type: 'string', description: 'The exercise, e.g. "Incline Bench Press (Dumbbell)" or loosely "incline db press".' },
+              sets: {
+                description: 'Shorthand like "30x10, 30x8, 32.5x6", or a list of sets.',
+                anyOf: [
+                  { type: 'string' },
+                  {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        kg: { type: 'number' }, reps: { type: 'number' },
+                        type: { type: 'string', enum: ['normal', 'warmup', 'failure', 'dropset'] },
+                        sec: { type: 'number', description: 'For a hold or a run.' }, km: { type: 'number' },
+                      },
+                    },
+                  },
+                ],
+              },
+              notes: { type: 'string', description: 'A note on this exercise.' },
+            },
+          },
+        },
+      },
+    },
+    async run(a) {
+      const date = theDate(a);
+      const dur = a.durationMin == null || a.durationMin === '' ? 60 : Number(a.durationMin);
+      if (!(dur >= 1 && dur <= 1440)) throw new Error('durationMin must be minutes, from 1 to 1440, got ' + JSON.stringify(a.durationMin));
+      let time;
+      if (a.time != null && String(a.time).trim() !== '') {
+        time = gTime(a.time);
+        if (!time) throw new Error('time must be HH:mm, got ' + JSON.stringify(a.time));
+      } else {
+        const now = new Date();
+        const m = Math.max(0, now.getHours() * 60 + now.getMinutes() - Math.round(dur));
+        time = g2(Math.floor(m / 60)) + ':' + g2(m % 60);
+      }
+      const start = date + 'T' + time;
+      // The same words the server would refuse it with, before anything else.
+      const ahead = GymCore.futureStart(start, today());
+      if (ahead) throw new Error(ahead);
+      const list = a.exercises;
+      if (!Array.isArray(list) || !list.length) throw new Error('exercises is required: [{ name, sets: "30x10, 30x8" }]');
+
+      const known = await gymGet('/exercises');
+      const exercises = list.map((e, k) => {
+        if (!e || typeof e !== 'object') throw new Error('exercise ' + (k + 1) + ' must be { name, sets }');
+        const name = String(e.name != null ? e.name : e.title != null ? e.title : '').trim();
+        if (!name) throw new Error('exercise ' + (k + 1) + ' has no name');
+        const r = GymCore.resolveExercise(Array.isArray(known) ? known : [], name);
+        // How it has been measured so far, when it is one already done.
+        const was = r.how === 'exact' || r.how === 'match' ? known.find((x) => x.title === r.title) : null;
+        return { r, title: r.title, notes: typeof e.notes === 'string' ? e.notes : '', sets: gSetsIn(e.sets, r.title, was ? was.kind : null) };
+      });
+
+      // Said twice (a retry, say) is one workout, not two.
+      const day = await gymGet('?from=' + date + '&to=' + date);
+      const there = day.workouts || [];
+      const clash = there.find((w) => w.start === start);
+      if (clash) {
+        throw new Error('There is already a workout at ' + gDate(date) + ', ' + time + ': ' + clash.title + ' [' + clash.id + ']. '
+          + 'Nothing was logged. If this is a different one, give it its own time.');
+      }
+      let r;
+      try {
+        r = await api('POST', '/api/gym/workout', {
+          title: a.title, start, durationMin: Math.round(dur), description: a.notes,
+          exercises: exercises.map((x) => ({ title: x.title, notes: x.notes, sets: x.sets })),
+        });
+      } catch (e) {
+        if (/^no such gym endpoint/.test(e.message)) {
+          throw new Error('This copy of Task Notes cannot log workouts yet. Quit and reopen the app (or update it), then try again.');
+        }
+        throw e;
+      }
+      const w = r.workout;
+      const min = Math.round((Date.parse(w.end + ':00Z') - Date.parse(w.start + ':00Z')) / 60000);
+      const out = ['Logged ' + w.title + ' — ' + gDate(w.start.slice(0, 10)) + ', ' + w.start.slice(11) + ' · ' + min + ' min  [' + w.id + ']'];
+      if (w.description) out.push('  “' + gLine(w.description) + '”');
+      // Kilos written out, so a set read otherwise than meant shows.
+      w.exercises.forEach((e) => out.push('  ' + e.title + ': ' + gSets(e.sets, true) + (e.notes ? ' — note: ' + gLine(e.notes) : '')));
+      const said = exercises.map((x) => x.r);
+      const matched = said.filter((x) => x.how === 'match');
+      if (matched.length) out.push('Matched: ' + matched.map((x) => '“' + x.given + '” → ' + x.title).join('; ') + '.');
+      const fresh = said.filter((x) => x.how === 'new');
+      if (fresh.length && Array.isArray(known) && known.length) out.push('New exercise' + (fresh.length === 1 ? '' : 's') + ', not done before: ' + fresh.map((x) => x.title).join(', ') + '.');
+      const orList = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' or ' + l[l.length - 1] : l.join(''));
+      said.filter((x) => x.how === 'unsure').forEach((x) => out.push('“' + x.given + '” kept as written — it may be '
+        + orList(x.alternatives) + '. To file it under ' + (x.alternatives.length > 1 ? 'one of those' : 'that') + ', edit the workout on the Gym page.'));
+      const twin = there.find((x) => x.title.trim().toLowerCase() === w.title.trim().toLowerCase());
+      if (twin) {
+        out.push('Note: ' + twin.title + ' at ' + twin.start.slice(11) + ' that day is already there' + (twin.source === 'manual' ? '' : ' (from Hevy)')
+          + ' [' + twin.id + '] — if it is the same workout, delete this one on the Gym page.');
+      }
+      out.push('On the Gym page, marked as added by hand.');
+      return out.join('\n');
     },
   },
 

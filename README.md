@@ -81,6 +81,16 @@ Markdown is rendered by a small purpose-built engine with every URL allowlisted 
 
 <br>
 
+## Gym, from Hevy
+
+Your workouts live in [Hevy](https://www.hevyapp.com); Task Notes shows them next to everything else. Hevy's API is for Hevy Pro only, so the way in is its export: in the Hevy app, **Profile → Settings → Export & Import Data → Export Workouts**, AirDrop the file to the Mac, then **Gym → Import from Hevy** (or drop the file on the page). Importing again only adds what is new or edited — a workout renamed in Hevy is the same workout, never a second copy.
+
+The **Gym** page has this week as dots, how many workouts a week you average each year, your workouts by week with every set (`30 kg × 10 · 7 · 8`), and **Lifts**: each exercise's best weight over time, with a small chart. **Add workout** types one in by hand — your exercise names come up as you type, and *Fill from last time* copies the last session with the same name — and a later Hevy import of the same workout takes its place rather than counting it twice. A line on **Today** says what you trained (or when you last did), with the week's dots.
+
+Claude can read all of it — *how's my incline bench going?*, *what did I train this week?* — and log a workout for you (*log today: incline db press 30x10, 30x8*). The workouts sync to the other laptop with the rest of your data.
+
+<br>
+
 ## Capture first, decide later
 
 You constantly think of things mid-task. The Inbox is a buffer: dump it now, decide what it is later.
@@ -387,6 +397,7 @@ Working inside this repo, the checked-in `.mcp.json` does the same thing without
 | **Reminders** | `list_reminders` · `add_reminder` · `update_reminder` |
 | **Backlog** | `list_backlog` · `add_backlog` · `update_backlog` · `promote_backlog` · `park_task` |
 | **Documents** | `list_documents` · `read_document` · `write_document` · `update_document` |
+| **Gym** | `gym_summary` · `list_workouts` · `exercise_progress` · `log_workout` |
 | **Due** | `list_due` · `add_due` · `update_due` |
 | **Task Graph** | `list_graph` · `pull_into_graph` · `clear_graph` · `learning_to_task` |
 | **The day** | `day_summary` · `set_day` |

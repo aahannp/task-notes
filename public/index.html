@@ -4142,6 +4142,10 @@
   html[data-theme] .nav-btn.active { background: var(--panel); color: var(--text); box-shadow: var(--shadow-sm); }
   html[data-theme] .nav-btn.active .ico { color: var(--accent); opacity: 1; }
   @media (max-width: 720px) { html[data-theme] .mainnav { height: auto; } }
+  /* Seven tabs fill 687px. At the narrowest the window goes (720px, less a
+     scrollbar and the margins) that is 33px too many, and Gym wrapped onto a
+     row of its own. */
+  @media (max-width: 760px) { html[data-theme] .nav-btn { padding: 0 12px; } }
 
   /* ---------- Day row ---------- */
   html[data-theme] .datebar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin: 0 0 20px; }
@@ -4481,6 +4485,298 @@
   html.desktop body.doc-full::before { background: var(--main, var(--bg)); border-bottom: 0; }
   html:has(body.doc-full) { overflow: hidden; }
 
+  /* ---------- Gym (workouts imported from Hevy) ----------
+     Read-only, so it is mostly type and space: one card for the week, a
+     list of workouts that open in place, and the lifts. The accent marks
+     only what you did — a trained day, the line of a lift going up. */
+  /* Today: a single quiet line, built like the agenda when the day is clear. */
+  html[data-theme] .gymline { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; margin: 0 0 16px;
+    padding: 0 15px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); color: var(--text);
+    font: 400 13px/1.3 var(--ui); text-align: left; cursor: pointer; box-shadow: none; }
+  html[data-theme] .gymline:hover { border-color: var(--line-2); background: var(--panel); }
+  html[data-theme] .gymline:active:not(:disabled) { transform: none; }
+  .gymline .gt-ic { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+  .gymline .gt-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .gymline .gt-msg b { color: var(--text); font-weight: 600; }
+  /* The week as seven dots: filled where you trained, today ringed. */
+  .gym-dots { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
+  /* The empty ring is drawn from the muted text colour, not --line-2: the
+     high-contrast themes make that edge colour loud on purpose. */
+  .gym-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: transparent;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 45%, transparent); }
+  .gym-dot.is-on { background: var(--accent); box-shadow: none; }
+  .gym-dot.is-now { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .gym-dot.is-on.is-now { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .gym-dot.is-later { opacity: .45; }
+
+  /* The page */
+  #page-gym .page-head { align-items: center; }
+  #page-gym .page-head .btn-ghost { flex-shrink: 0; }
+  .gym-sec { font: 600 13px/1.3 var(--ui); color: var(--muted); margin: 28px 2px 10px; }
+  .gym-sec:first-child { margin-top: 0; }
+  .gym-week { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+    padding: 18px 22px; margin-bottom: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .gym-week .gk-k { font: 600 13px/1.3 var(--ui); color: var(--muted); }
+  .gym-week .gk-v { font: 600 18px/1.35 var(--ui); color: var(--text); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .gym-week .gk-v span { font-weight: 400; font-size: 14px; color: var(--muted); }
+  .gym-days { display: flex; gap: 4px; }
+  .gym-days .gd { display: flex; flex-direction: column; align-items: center; gap: 9px; width: 34px; }
+  .gym-days .gd b { font: 500 12px/1 var(--ui); color: var(--muted); }
+  .gym-days .gd.is-today b { color: var(--text); font-weight: 650; }
+  .gym-days .gym-dot { width: 12px; height: 12px; }
+  .gym-days .gym-dot.is-now { box-shadow: inset 0 0 0 2px var(--accent); }
+  .gym-days .gym-dot.is-on.is-now { box-shadow: 0 0 0 2.5px var(--panel), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .gym-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  html[data-theme] .gym-bar .period-toggle { margin: 0; }
+  .gym-bar .gb-n { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Workouts */
+  .gym-list { display: flex; flex-direction: column; gap: 8px; }
+  .gym-wo { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    transition: border-color var(--t-fast) ease-out; }
+  .gym-wo:hover, .gym-wo.open { border-color: var(--line-2); }
+  html[data-theme] .gym-wo .gw-head { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 16px;
+    border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; border-radius: 0; }
+  html[data-theme] .gym-wo .gw-head:active:not(:disabled) { transform: none; }
+  .gw-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .gw-t { font: 600 14px/1.4 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gw-when { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .gw-meta { font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .gw-caret { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; transition: transform var(--t-fast) ease-out; }
+  .gym-wo.open .gw-caret { transform: rotate(90deg); }
+  .gw-body { display: none; padding: 0 16px 10px; }
+  .gym-wo.open .gw-body { display: block; animation: tnFade .15s ease-out; }
+  .gw-desc { margin: 0 0 8px; font-size: 13px; font-style: italic; color: var(--muted); white-space: pre-wrap; }
+  .gx { border-top: 1px solid var(--line); }
+  .gx-row { display: grid; grid-template-columns: minmax(200px, 2fr) 3fr; gap: 4px 20px; align-items: baseline;
+    padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .gx-row:last-child { border-bottom: 0; }
+  html[data-theme] .gx-name { justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text);
+    font: 500 14px/1.45 var(--ui); text-align: left; cursor: pointer; border-radius: 4px; }
+  html[data-theme] .gx-name:hover { color: var(--accent-text); }
+  html[data-theme] .gx-name:active:not(:disabled) { transform: none; }
+  .gx-sets { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 14px; line-height: 1.45; color: var(--text);
+    font-variant-numeric: tabular-nums; }
+  .gx-note { grid-column: 1 / -1; font-size: 13px; font-style: italic; color: var(--muted); white-space: pre-wrap; }
+  .gs { white-space: nowrap; }
+  .gs.warm { color: var(--muted); }
+  .gs .u { color: var(--muted); }
+  .gs-tag { display: inline-block; margin-left: 2px; font: 600 10px/1 var(--ui); color: var(--muted); vertical-align: 1px; }
+  .gym-more { display: flex; justify-content: center; margin-top: 18px; }
+  .gym-empty-wk { font-size: 13px; color: var(--muted); padding: 4px 2px; }
+
+  /* Lifts */
+  html[data-theme] .gym-filter { height: var(--h-ctl); width: 240px; max-width: 100%; padding: 0 10px; border-radius: var(--r-sm);
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 400 13px/1 var(--ui); outline: none; }
+  html[data-theme] .gym-filter:hover { border-color: var(--line-2); }
+  .gym-lifts { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+  html[data-theme] .gl-row { display: grid; grid-template-columns: 1fr 96px 120px; align-items: center; gap: 20px; width: 100%;
+    padding: 9px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text);
+    font: inherit; text-align: left; cursor: pointer; }
+  html[data-theme] .gl-row:hover { background: var(--hover); }
+  html[data-theme] .gl-row:active:not(:disabled) { transform: none; }
+  .gl-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .gl-t { font: 500 14px/1.4 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gl-s { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .gl-spark { width: 96px; height: 26px; display: block; overflow: visible; }
+  .gl-spark polyline { fill: none; stroke: color-mix(in srgb, var(--accent) 75%, var(--muted)); stroke-width: 1.5;
+    stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .gl-spark circle { fill: var(--accent); }
+  .gl-ch { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .gl-ch b { color: var(--text); font-weight: 600; }
+  .gym-none { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--muted); }
+
+  /* One lift */
+  html[data-theme] .gl-back { display: inline-flex; align-items: center; gap: 4px; height: var(--h-sm); padding: 0 8px 0 4px;
+    margin: 0 0 12px -4px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted);
+    font: 500 13px/1 var(--ui); cursor: pointer; }
+  html[data-theme] .gl-back:hover { background: var(--hover); color: var(--text); }
+  .gl-back .ico { width: 16px; height: 16px; flex-shrink: 0; }
+  html[data-theme] .gl-back { max-width: 100%; }
+  .gl-back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+  .gl-title { margin: 0; font: 600 20px/1.3 var(--ui); color: var(--text); letter-spacing: -.2px; }
+  .gl-sub { margin-top: 3px; font-size: 13px; color: var(--muted); }
+  .gl-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 16px; }
+  .gl-stat { background: var(--panel-2); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .gl-stat .v { font: 600 20px/1.3 var(--ui); letter-spacing: -.2px; color: var(--text); font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gl-stat .v small { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .gl-stat .l { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .gl-chart { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 10px; }
+  .gl-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .gl-chart .grid { stroke: color-mix(in srgb, var(--muted) 22%, transparent); stroke-width: 1; }
+  .gl-chart .ax { fill: var(--muted); font: 400 11px var(--ui); font-variant-numeric: tabular-nums; }
+  .gl-chart .s1 { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .gl-chart .s2 { fill: none; stroke: color-mix(in srgb, var(--muted) 70%, transparent); stroke-width: 1.5; stroke-dasharray: 4 4;
+    stroke-linejoin: round; }
+  .gl-chart .p1 { fill: var(--panel); stroke: var(--accent); stroke-width: 1.5; }
+  .gl-chart .hit { fill: transparent; }
+  .gl-chart .hit:hover + .p1, .gl-chart .p1.pr { fill: var(--accent); }
+  .gl-legend { display: flex; gap: 18px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .gl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .gl-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--accent); }
+  .gl-legend i.e { border-top: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent); }
+  .gl-hist { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; }
+  .gh-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 4px 20px; align-items: baseline; padding: 10px 0;
+    border-bottom: 1px solid var(--line); }
+  .gh-row:last-child { border-bottom: 0; }
+  .gh-d { font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .gh-w { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gh-row .gx-sets { font-size: 13px; }
+  .gh-e { font-size: 13px; color: var(--muted); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .gh-pr { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; margin-right: 8px; border-radius: var(--r-xs);
+    background: var(--accent-tint); color: var(--accent-text); font: 600 11px/1 var(--ui); vertical-align: 1px; }
+
+  /* Nothing imported yet */
+  .gym-empty { max-width: 520px; margin: 24px auto 0; padding: 34px 28px 30px; text-align: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .gym-empty .ge-ic { font-size: 36px; line-height: 1; margin-bottom: 14px; }
+  .gym-empty h3 { margin: 0; font: 600 16px/1.35 var(--ui); color: var(--text); }
+  .gym-empty .ge-s { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+  .gym-steps { list-style: none; margin: 20px 0 22px; padding: 0; text-align: left; display: grid; gap: 12px; counter-reset: gs; }
+  .gym-steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--text);
+    counter-increment: gs; }
+  .gym-steps li::before { content: counter(gs); display: grid; place-items: center; width: 22px; height: 22px; margin-top: 0;
+    border-radius: 50%; background: var(--panel-2); color: var(--muted); font: 600 12px/1 var(--ui); }
+  .gym-steps b { font-weight: 600; }
+  .gym-empty .ge-foot { margin-top: 14px; font-size: 12px; color: var(--muted); }
+
+  /* A file held over the page. The page can be far taller than the window, so
+     the frame covers only the part of it on screen (--gd-t, --gd-h, set while
+     dragging), standing a little outside the page, clear of the heading. */
+  #page-gym { position: relative; }
+  #page-gym.dropping::after { content: 'Drop your Hevy export to import it'; position: absolute; z-index: 5;
+    top: var(--gd-t, -10px); height: var(--gd-h, calc(100% + 20px)); left: -12px; right: -12px; box-sizing: border-box;
+    display: grid; place-items: center; border: 2px dashed var(--accent-line); border-radius: 16px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--accent-text); font: 600 15px/1.3 var(--ui);
+    pointer-events: none; }
+
+  /* The header's two ways in: typing one (tonal, the everyday one) and the
+     Hevy file (secondary). */
+  .gym-acts { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  html[data-theme] .gym-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: var(--h-ctl); padding: 0 12px; border-radius: var(--r-sm); border: 0;
+    background: var(--accent-tint); color: var(--accent-text); box-shadow: none;
+    font: 600 13px/1 var(--ui); white-space: nowrap; cursor: pointer; }
+  html[data-theme] .gym-add:hover { background: var(--accent-tint-hover); color: var(--accent-text); }
+  html[data-theme] .gym-add .ico { width: 16px; height: 16px; stroke-width: 2; }
+  .gym-empty .ge-acts { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+
+  /* Workouts a year: one quiet card under the week, a column per year. */
+  .gym-pace { display: flex; align-items: flex-start; gap: 14px 40px; flex-wrap: wrap; padding: 16px 22px;
+    margin: -12px 0 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .gym-pace .gp-h { flex: 0 0 auto; min-width: 92px; }
+  .gym-pace .gp-k { font: 600 13px/1.3 var(--ui); color: var(--muted); }
+  .gym-pace .gp-all { margin-top: 3px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gym-pace .gp-ys { display: flex; flex-wrap: wrap; gap: 14px 36px; flex: 1 1 auto; min-width: 0; }
+  .gym-pace .gp-y { min-width: 0; }
+  .gym-pace .gp-v { font: 600 18px/1.35 var(--ui); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gym-pace .gp-v span { font-weight: 400; font-size: 14px; color: var(--muted); }
+  .gym-pace .gp-s { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gym-pace .gp-s b { font-weight: 600; color: var(--text); }
+
+  /* A workout typed in here: a quiet mark, and Edit / Delete when open. */
+  .gw-hand { margin-left: 8px; font: 500 12px/1 var(--ui); color: var(--muted); white-space: nowrap; }
+  .gw-acts { display: flex; gap: 8px; padding: 10px 0 2px; border-top: 1px solid var(--line); }
+  .gx + .gw-acts { margin-top: 0; }
+  html[data-theme] .gw-acts .gw-del { color: var(--danger-text, var(--danger)); }
+  html[data-theme] .gw-acts .gw-del:hover { background: color-mix(in srgb, var(--danger) 10%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 30%, transparent); color: var(--danger-text, var(--danger)); }
+
+  /* Adding a workout by hand. The event editor's sheet, a little wider for
+     the sets, with the buttons kept in view under a long list. */
+  .sheet-box.gym-form { width: min(560px, 94vw); max-height: 88vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .gym-form .gf-head { flex-shrink: 0; padding: 20px 60px 10px 24px; border-bottom: 1px solid transparent;
+    transition: border-color var(--t-fast) ease-out; }
+  .gym-form .gf-head.lined { border-bottom-color: var(--line); }
+  .gym-form .gf-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 24px 18px; overscroll-behavior: contain; }
+  .gym-form .detail-close { top: 16px; right: 16px; z-index: 1; }
+  .gym-form .ee-h { margin: 0; padding: 0; font: 600 18px/1.3 var(--ui); letter-spacing: 0; }
+  .gym-form .gf-l1 { margin-top: 4px; }
+  .gym-form .gf-l { display: block; margin: 14px 0 6px; font: 600 13px/1.3 var(--ui); color: var(--muted); }
+  html[data-theme] .gym-form .gf-in { width: 100%; height: var(--h-ctl); padding: 0 10px; border: 1px solid var(--line);
+    border-radius: var(--r-sm); background: var(--panel); color: var(--text); font: 400 14px/1.4 var(--ui);
+    outline: none; box-shadow: none; }
+  html[data-theme] .gym-form .gf-in:hover { border-color: var(--line-2); }
+  html[data-theme] .gym-form .gf-in:focus { border-color: var(--accent); box-shadow: var(--ring); background: var(--panel); }
+  html[data-theme] .gym-form .gf-in[aria-invalid="true"] { border-color: var(--danger); }
+  html[data-theme] .gym-form textarea.gf-in { height: auto; min-height: 58px; padding: 7px 10px; line-height: 1.5; resize: vertical; }
+  html[data-theme] .gym-form .gf-title { font-weight: 600; font-size: 15px; }
+  html[data-theme] .gym-form .gf-fill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin: 6px 0 0 -6px;
+    height: 26px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--accent-text);
+    font: 500 13px/1 var(--ui); cursor: pointer; }
+  html[data-theme] .gym-form .gf-fill:hover { background: var(--accent-tint); }
+  .gym-form .gf-fill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+  .gym-form .gf-when { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr); gap: 10px; }
+  .gym-form .gf-unit { position: relative; display: block; }
+  html[data-theme] .gym-form .gf-unit .gf-in { padding-right: 38px; font-variant-numeric: tabular-nums; }
+  .gym-form .gf-unit i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 400 13px/1 var(--ui);
+    font-style: normal; color: var(--muted); pointer-events: none; }
+  .gym-form .gf-exs { display: flex; flex-direction: column; gap: 8px; }
+  .gym-form .gf-ex { padding: 10px 10px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+  .gym-form .gf-ex-h { display: flex; align-items: center; gap: 6px; }
+  html[data-theme] .gym-form .gf-ex-h .gf-in { flex: 1; min-width: 0; font-weight: 500; }
+  /* A quiet word under the name: matched to a lift done before, or new. */
+  .gym-form .gf-note { margin: 5px 32px 0 2px; font: 400 12px/1.45 var(--ui); color: var(--muted); }
+  html[data-theme] .gym-form .gf-note button { display: inline; height: auto; padding: 0 2px; margin: 0 -2px; border: 0;
+    border-radius: var(--r-xs); background: transparent; color: var(--accent-text); font: 500 12px/1.45 var(--ui); cursor: pointer; }
+  html[data-theme] .gym-form .gf-note button:hover { background: var(--accent-tint); }
+  html[data-theme] .gym-form .gf-note button:active:not(:disabled) { transform: none; }
+  /* Set rows: number, the fields, remove. The columns line up under the
+     little header, so a placeholder from last time still says what it is. */
+  .gym-form .gf-sets { display: grid; grid-template-columns: 28px repeat(3, auto) 1fr; align-items: center; gap: 4px 6px; margin-top: 8px; }
+  .gym-form .gf-set, .gym-form .gf-cols { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+  .gym-form .gf-cols { font: 500 12px/1 var(--ui); color: var(--muted); }
+  .gym-form .gf-cols > span:first-child { text-align: center; }
+  html[data-theme] .gym-form .gf-kind { grid-column: 2 / 5; display: grid; grid-template-columns: subgrid; align-items: center;
+    height: 20px; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted);
+    font: 500 12px/1 var(--ui); text-align: left; cursor: pointer; }
+  html[data-theme] .gym-form .gf-kind:hover { color: var(--text); background: var(--hover); }
+  html[data-theme] .gym-form .gf-kind:active:not(:disabled) { transform: none; }
+  .gym-form .gf-kind span { padding-left: 9px; }
+  .gym-form .gf-kind span.x { padding: 0; text-align: center; }
+  html[data-theme] .gym-form .gf-num { width: 76px; height: 30px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+  html[data-theme] .gym-form .gf-num::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+  .gym-form .gf-times { font: 400 13px/1 var(--ui); color: var(--muted); text-align: center; min-width: 8px; }
+  html[data-theme] .gym-form .gf-type { width: 26px; height: 26px; justify-self: center; padding: 0; border: 0; border-radius: var(--r-xs);
+    background: transparent; color: var(--muted); font: 600 12px/1 var(--ui); font-variant-numeric: tabular-nums; cursor: pointer; }
+  html[data-theme] .gym-form .gf-type:hover { background: var(--hover); color: var(--text); }
+  html[data-theme] .gym-form .gf-type:is([data-type="failure"], [data-type="dropset"]) { color: var(--accent-text); background: var(--accent-tint); }
+  html[data-theme] .gym-form .gf-type[data-type="warmup"] { color: var(--muted); background: var(--panel-2); }
+  html[data-theme] .gym-form :is(.gf-rm, .gf-rmx) { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0;
+    border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted); cursor: pointer; opacity: .7; }
+  html[data-theme] .gym-form :is(.gf-rm, .gf-rmx):hover { opacity: 1; color: var(--text); background: var(--hover); }
+  html[data-theme] .gym-form :is(.gf-rm, .gf-rmx):active:not(:disabled) { transform: none; }
+  .gym-form :is(.gf-rm, .gf-rmx) .ico { width: 14px; height: 14px; }
+  .gym-form .gf-rm { justify-self: start; }
+  html[data-theme] .gym-form .gf-add { display: inline-flex; align-items: center; gap: 5px; height: 28px; margin-top: 6px; padding: 0 8px;
+    border: 0; border-radius: var(--r-xs); background: transparent; color: var(--accent-text); font: 600 13px/1 var(--ui); cursor: pointer; }
+  html[data-theme] .gym-form .gf-add:hover { background: var(--accent-tint); }
+  html[data-theme] .gym-form .gf-add:active:not(:disabled) { transform: none; }
+  .gym-form .gf-add .ico { width: 14px; height: 14px; stroke-width: 2; }
+  .gym-form .gf-ex .gf-add { margin: 4px 0 0 -2px; }
+  .gym-form #gwfAddEx { margin-top: 8px; }
+  .gym-form .gf-foot { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 12px 24px;
+    border-top: 1px solid var(--line); background: var(--panel-3); }
+  .gym-form .gf-hint { margin-right: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .gym-form .gf-err { display: none; flex: 1; min-width: 0; margin-right: 8px; font: 500 13px/1.35 var(--ui);
+    color: var(--danger-text, var(--danger)); }
+  .gym-form .gf-foot.has-err .gf-hint { display: none; }
+  .gym-form .gf-foot.has-err .gf-err { display: block; }
+
+  @media (max-width: 600px) {
+    .gym-form .gf-when { grid-template-columns: 1fr 1fr; }
+    .gym-form .gf-when > div:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 760px) {
+    .gx-row { grid-template-columns: 1fr; }
+    html[data-theme] .gl-row { grid-template-columns: 1fr 80px; }
+    .gl-ch { grid-column: 1 / -1; text-align: left; margin-top: -6px; }
+    .gl-stats { grid-template-columns: 1fr; }
+    .gh-row { grid-template-columns: 1fr auto; }
+    .gh-row .gx-sets { grid-column: 1 / -1; grid-row: 2; }
+  }
+
   /* ---------- Reduced motion ---------- */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -4574,6 +4870,12 @@
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
 <symbol id="i-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <rect x="5" y="3.5" width="14" height="17" rx="3"/><path d="M9 3.5v17"/><path d="M14.5 14.6s-3-1.8-3-3.8a1.5 1.5 0 0 1 3-.3 1.5 1.5 0 0 1 3 .3c0 2-3 3.8-3 3.8z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-gym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="4.6" y="7" width="3.2" height="10" rx="1.2"/><rect x="16.2" y="7" width="3.2" height="10" rx="1.2"/><path d="M2.4 10v4M21.6 10v4M7.8 12h8.4"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 15.5V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 7h15"/><path d="M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7"/><path d="M6.5 7l.8 11.6a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/><path d="M10 11v5.5M14 11v5.5"/></symbol>
 </svg>
 
 <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -4586,6 +4888,7 @@
     <button class="nav-btn" data-page="docs"><svg class="ico" viewBox="0 0 24 24"><use href="#i-docs"/></svg>Doc</button>
     <button class="nav-btn" data-page="ideas"><svg class="ico" viewBox="0 0 24 24"><use href="#i-ideas"/></svg>Ideas</button>
     <button class="nav-btn" data-page="calendar"><svg class="ico" viewBox="0 0 24 24"><use href="#i-calendar"/></svg>Calendar</button>
+    <button class="nav-btn" data-page="gym"><svg class="ico" viewBox="0 0 24 24"><use href="#i-gym"/></svg>Gym</button>
     <button class="nav-btn" data-page="graph" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-tasks"/></svg>Graph<span class="nav-badge" id="graphBadge"></span></button>
     <button class="nav-btn" data-page="due" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Due<span class="nav-badge" id="dueBadge"></span></button>
     <button class="nav-btn" data-page="reminders" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Reminders</button>
@@ -4771,6 +5074,7 @@
   <div class="hints" data-gone><kbd>N</kbd> add · <kbd>/</kbd> search · <kbd>F</kbd> focus · <kbd>T</kbd> tasks · <kbd>P</kbd> projects · <kbd>L</kbd> learning · <kbd>I</kbd> ideas · <kbd>W</kbd> review · <kbd>C</kbd> capture · <kbd>D</kbd> planner · <kbd>←</kbd> <kbd>→</kbd> day</div>
 
   <div class="agenda" id="agenda" style="display:none"></div>
+  <button class="gymline" id="gymToday" type="button" style="display:none" title="Open Gym"></button>
   <div class="resurface" id="resurface" style="display:none"></div>
   <div class="inboxnudge" id="inboxNudge" style="display:none" data-gone></div>
   <div class="nodata" id="noData" style="display:none"></div>
@@ -5474,6 +5778,21 @@
   </div>
 </div>
 
+<!-- ============ GYM ============ -->
+<div class="page hidden" id="page-gym">
+  <div class="page-inner">
+    <div class="page-head">
+      <div><h2>Gym</h2><p class="page-sub" id="gymSub">Your workouts, from Hevy.</p></div>
+      <div class="gym-acts">
+        <button class="gym-add" id="gymAddBtn" type="button" title="Type in a workout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add workout</button>
+        <button class="btn-ghost" id="gymImportBtn" type="button" title="Import a workout export (.csv) from Hevy"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-import"/></svg>Import from Hevy</button>
+      </div>
+      <input type="file" id="gymFile" accept=".csv,text/csv" hidden />
+    </div>
+    <div id="gymBody"></div>
+  </div>
+</div>
+
 <!-- ============ FOCUS WRAP-UP ============ -->
 <div class="fwrap hidden" id="focusWrap">
   <div class="fwrap-box" role="dialog" aria-label="Focus complete">
@@ -5511,6 +5830,13 @@
   <div class="sheet-box" role="dialog" aria-label="Event editor">
     <button class="detail-close" id="eeClose" title="Close">✕</button>
     <div id="eeBody"></div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="gymSheet">
+  <div class="sheet-box gym-form" role="dialog" aria-modal="true" aria-labelledby="gwfH">
+    <button class="detail-close" id="gwfClose" type="button" title="Close (Esc)" aria-label="Close">✕</button>
+    <div id="gwfBody" style="display:contents"></div>
   </div>
 </div>
 
@@ -5791,6 +6117,7 @@ async function load() {
   // three round trips later — and it is deliberately not awaited, because
   // changing day must not wait on the calendar helper.
   renderAgenda();
+  renderGymToday();               // the Gym line follows the day being viewed
 
   const days = (await (await fetch('/api/days')).json()).days || [];
   const data = await (await fetch('/api/tasks?date=' + iso(current))).json();
@@ -6435,10 +6762,15 @@ async function save() {
 async function markRev(day) {
   try {
     const r = await (await fetch('/api/rev?date=' + day)).json();
+    // Taking a new baseline must not swallow a change to gym.json: after Sync
+    // now brings one from the other Mac, this is the only look at it, and the
+    // Gym line keeps what it read for up to a minute.
+    const gymWas = knownRev.date ? (knownRev.stores.gym || 0) : null;
     knownRev.date = day;
     knownRev.tasks = r.tasks || 0;
     knownRev.nutrition = r.nutrition || 0;
     knownRev.stores = r.stores || {};
+    if (gymWas !== null && gymWas !== (knownRev.stores.gym || 0) && !gymBusy && !gymSaving) gymChangedElsewhere();
   } catch {}
 }
 
@@ -6458,8 +6790,13 @@ async function pollExternalChanges() {
   // something in the inbox, and returning after the first left the second
   // sitting on disk unseen until something else happened to change.
   const tasksMoved = knownRev.tasks && r.tasks && r.tasks !== knownRev.tasks;
+  // gym.json is compared against 0 rather than guarded on it, like the food
+  // log below: the first import, synced from the other Mac, is what creates
+  // the file. An import from this window is left to say so itself.
   const storesMoved = Object.keys(r.stores || {})
-    .filter((k) => knownRev.stores[k] && r.stores[k] !== knownRev.stores[k]);
+    .filter((k) => k === 'gym'
+      ? !gymBusy && !gymSaving && (knownRev.stores.gym || 0) !== (r.stores.gym || 0)
+      : knownRev.stores[k] && r.stores[k] !== knownRev.stores[k]);
   // The day's food log, when it is the page on screen — Claude logging lunch
   // should appear without a reload. Compared against 0 rather than guarded on
   // it, because the first thing logged on a day is what creates the file.
@@ -6469,6 +6806,7 @@ async function pollExternalChanges() {
 
   if (storesMoved.length) {
     knownRev.stores = r.stores;
+    if (storesMoved.includes('gym')) gymChangedElsewhere();
     await loadStores(true);
   }
   if (tasksMoved) await load();            // load() re-baselines the revision
@@ -7056,6 +7394,16 @@ function hideUndo() {
   clearTimeout(undoTimer);
   $('#undoToast').classList.add('hidden');
   $('#undoBtn').onclick = null;
+  if ($('#undoBtn').dataset.label) { $('#undoBtn').innerHTML = $('#undoBtn').dataset.label; delete $('#undoBtn').dataset.label; }
+}
+// The same toast, offering something other than Undo, for a little longer.
+function offerAction(text, label, act, ms) {
+  offerUndo(text, act);
+  const b = $('#undoBtn');
+  if (!b.dataset.label) b.dataset.label = b.innerHTML;
+  b.textContent = label;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, ms || 12000);
 }
 // Off the board and into the backlog. Nothing is lost: the text, note,
 // estimate, project, priority and who you are working with go with it, and
@@ -7400,7 +7748,7 @@ let todayScrollY = 0;      // where the board was, to come back to it
 // no Settings switch to bring them back. What they stored stays in the data
 // folder untouched; only the way in is gone.
 const GONE = new Set(['tasks', 'projects', 'graph', 'due', 'reminders', 'focus', 'nutrition', 'review']);
-const PAGES = ['tasks', 'projects', 'learning', 'docs', 'ideas', 'inbox', 'review', 'calendar', 'reminders', 'focus', 'due', 'graph', 'nutrition']
+const PAGES = ['tasks', 'projects', 'learning', 'docs', 'ideas', 'inbox', 'review', 'calendar', 'reminders', 'focus', 'due', 'graph', 'nutrition', 'gym']
   .filter((p) => !GONE.has(p));
 // Can this page be reached right now? Not if it is gone, and not if it is
 // switched off in Settings — a hidden tab whose shortcut still opened it was
@@ -7417,11 +7765,11 @@ function backlogOn() {
 const PAGE_TITLE = {
   tasks: 'Tasks', projects: 'Projects', learning: 'Learning', docs: 'Doc', ideas: 'Ideas',
   inbox: 'Inbox', review: 'Review', calendar: 'Calendar', reminders: 'Reminders',
-  focus: 'Focus', due: 'Due', graph: 'Task Graph', nutrition: 'Nutrition',
+  focus: 'Focus', due: 'Due', graph: 'Task Graph', nutrition: 'Nutrition', gym: 'Gym',
 };
 const PAGE_ICON = {
   tasks: '✓', projects: '🚀', learning: '🧠', docs: '📄', ideas: '💡', inbox: '📥',
-  review: '📊', calendar: '📅', reminders: '🔔', focus: '🎧', due: '⏳', graph: '🕸', nutrition: '🍽',
+  review: '📊', calendar: '📅', reminders: '🔔', focus: '🎧', due: '⏳', graph: '🕸', nutrition: '🍽', gym: '🏋️',
 };
 let activePage = null;
 
@@ -7524,6 +7872,7 @@ async function openPage(name) {
   if (name === 'due') renderDuePage();
   if (name === 'graph') await renderGraph();
   if (name === 'nutrition') await renderNutritionPage();
+  if (name === 'gym') await renderGymPage(switching);
 }
 // Back to the board. The tabs stay open — that is the point of a tab — so
 // coming back to a page puts you where you left it.
@@ -9396,6 +9745,9 @@ function docCommands() {
     pageOn('ideas') && { ic: 'i-ideas', t: 'Open Ideas', run: () => openPage('ideas') },
     pageOn('inbox') && { ic: 'i-inbox', t: 'Open Inbox', run: () => openPage('inbox') },
     pageOn('calendar') && { ic: 'i-calendar', t: 'Open Calendar', run: () => openPage('calendar') },
+    pageOn('gym') && { ic: 'i-gym', t: 'Open Gym', run: () => openPage('gym') },
+    pageOn('gym') && { ic: 'i-plus', t: 'Add a workout…', run: () => gymOpenForm() },
+    pageOn('gym') && { ic: 'i-import', t: 'Import from Hevy…', run: () => gymPickFile() },
     { ic: 'i-calendar', t: 'Day planner — day types, jump to a day', run: () => openCalendar() },
     // Like VS Code's theme picker: type "theme" and pick.
     ...TNThemes.THEMES.map((th) => ({ ic: '<span class="ci-sw" style="background:' + th.ui.accent + '"></span>', theme: true, t: 'Theme: ' + th.name, run: () => chooseTheme(th.id) })),
@@ -10401,6 +10753,7 @@ function ckInit() {
 // =====================================================================
 function renderTodayExtras() {
   renderResurfaceCard();
+  renderGymToday();
   renderInboxNudge();
   renderBacklog();
   renderChecklist();
@@ -10725,9 +11078,10 @@ const SETTING_SECTIONS = [
   { k: 'agenda',    sel: '#agenda',         label: 'Calendar agenda',     sub: 'Today’s meetings' },
   { k: 'resurface', sel: '#resurface',      label: 'Learning resurface',  sub: 'Something to revisit' },
   { k: 'backlog',   sel: '#backlog',        label: 'Backlog strip',       sub: 'Work parked for later' },
+  { k: 'gym',       sel: '#gymToday',       label: 'Gym card',            sub: 'Your last workout and this week' },
 ];
 const SETTING_PAGES = [
-  ['learning', 'Learning'], ['docs', 'Doc'], ['ideas', 'Ideas'], ['inbox', 'Inbox'], ['calendar', 'Calendar'],
+  ['learning', 'Learning'], ['docs', 'Doc'], ['ideas', 'Ideas'], ['inbox', 'Inbox'], ['calendar', 'Calendar'], ['gym', 'Gym'],
 ];
 
 let settings = null;
@@ -10770,6 +11124,8 @@ function applySettings() {
     document.querySelectorAll('.nav-btn[data-page="' + k + '"]').forEach((b) =>
       setHidden(b, !settings.pages[k]));
   });
+  // The Gym line on Today opens the Gym page, so it goes when the page does.
+  if (!settings.pages.gym) setHidden($('#gymToday'), true);
   // With the Backlog strip switched off there is nowhere to see a parked
   // task, so the task window does not offer to park one.
   setHidden($('#tmPark'), !backlogOn());
@@ -10793,6 +11149,7 @@ function applyPreset(kind) {
   applySettings();
   renderSettings();
   if (settings.sections.agenda) renderAgenda();
+  if (settings.pages.gym) renderGymToday();
   flash(kind === 'simple' ? '⬜ Simple' : '◻ Everything back');
 }
 
@@ -10844,6 +11201,9 @@ function renderSettings() {
       // The agenda skips its fetch while hidden, so switching it back on has
       // to ask for the meetings it never loaded.
       if (kind === 'sec' && key === 'agenda' && box.checked) renderAgenda();
+      // The Gym line was painted empty while its page was off, so it has to
+      // be painted again to come back.
+      if (key === 'gym' && box.checked) renderGymToday();
     };
   });
   el.querySelectorAll('[data-dl]').forEach((b) => {
@@ -18229,6 +18589,1590 @@ async function renderGraph() {
       + (gone ? gone + (gone === 1 ? ' finished, off the canvas' : ' finished, off the canvas') : ''));
   }
 }
+
+// =====================================================================
+// GYM — your workouts, from Hevy.
+//
+// Hevy only has an API for Pro, so the way in is its export: in the phone
+// app, Profile → Settings → Export & Import Data → Export Workouts, AirDrop
+// it to this Mac, then Import from Hevy here (the button, ⌘K, or dropping
+// the .csv on the page). The server parses it and keeps gym.json, merged by
+// workout, so importing the same file twice changes nothing. A workout can
+// also be typed in here (Add workout, ⌘K); only those can be edited or
+// deleted here — an imported one belongs to Hevy.
+// =====================================================================
+let gymData = null;          // { workouts (newest first), importedAt }
+let gymLoadedAt = 0;
+let gymLoading = null;       // the fetch in flight, shared by whoever asks
+let gymView = 'workouts';    // the page's two halves: 'workouts' | 'lifts'
+let gymWeeks = 8;            // weeks of workouts shown; "Show older" adds more
+const gymOpen = new Set();   // workouts opened in place
+let gymFocusId = null;       // a workout to bring into view on the next paint
+let gymLifts = null;         // GET /api/gym/exercises, fetched when Lifts is first shown
+let gymLiftQ = '';           // the Lifts filter
+let gymLift = null;          // one lift open: { title, history }; history null while loading
+let gymLiftAll = false;      // its whole history rather than the latest few
+let gymLiftFrom = null;      // the workout it was opened from, { id, title, y }; null from the Lifts list
+let gymLiftSeq = 0;
+let gymBusy = false;         // an import in flight
+let gymSaving = false;       // a workout typed in here being saved or deleted
+
+async function gymLoad(maxAge) {
+  if (gymData && Date.now() - gymLoadedAt < (maxAge == null ? 60000 : maxAge)) return gymData;
+  if (gymLoading) {
+    // maxAge 0 means "after a write": a read that set off before it may hold
+    // the old file, so wait it out and read again.
+    if (maxAge !== 0) return gymLoading;
+    await gymLoading;
+    if (gymLoading) return gymLoading;
+  }
+  gymLoading = (async () => {
+    try {
+      const r = await fetch('/api/gym');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const txt = await r.text();
+      const j = JSON.parse(txt);
+      const ws = (Array.isArray(j.workouts) ? j.workouts : []).filter((w) => w && typeof w.start === 'string');
+      ws.sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
+      // Changed is any change at all, not only a new count or import: a
+      // workout typed in and then edited (here, in another window, or on the
+      // other Mac) keeps both, and the lifts would go on showing the old one.
+      const moved = !gymData || gymData.sig !== txt;
+      gymData = { workouts: ws, importedAt: j.importedAt || null, corrupt: !!j.corrupt, sig: txt };
+      if (moved) {                         // the lifts are worked out from these
+        gymLifts = null;
+        if (gymLift && gymLift.history) gymLift.stale = true;
+      }
+    } catch {
+      if (!gymData) gymData = { workouts: [], importedAt: null };
+    }
+    gymLoadedAt = Date.now();
+    gymLoading = null;
+    return gymData;
+  })();
+  return gymLoading;
+}
+// gym.json changed on disk, and not from an import in this window: another
+// window imported, or a sync brought it from the other Mac. Read it again now
+// and repaint what shows it, rather than keep the old read for its minute.
+function gymChangedElsewhere() {
+  gymLoadedAt = 0;
+  gymLoad(0).then(() => {
+    gymPaintToday();
+    if (activePage === 'gym') gymPaint();
+  });
+}
+
+// ---- dates: a workout's day is the local date it started on; weeks start Monday
+const gymDayOf = (w) => w.start.slice(0, 10);
+const gymNoon = (ds) => new Date(ds + 'T12:00:00');      // noon: no DST edge
+function gymShift(ds, n) { const d = gymNoon(ds); d.setDate(d.getDate() + n); return iso(d); }
+function gymMonday(ds) { const d = gymNoon(ds); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); }
+// Wall-clock minutes, as Hevy shows them (and as the server counts them):
+// a workout across a clock change is not an hour longer or shorter.
+const gymWall = (t) => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)) / 60000;
+function gymMinutes(w) {
+  if (!w.start || !w.end || w.start.length < 16 || w.end.length < 16) return null;
+  const m = Math.round(gymWall(w.end) - gymWall(w.start));
+  return m > 0 && m <= 1440 ? m : null;
+}
+function gymTotal(min) {                                   // a week's time: "3 h 32 m"
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? (m ? h + ' h ' + m + ' m' : h + ' h') : m + ' min';
+}
+function gymDateLabel(ds, opts) {                          // "Wed 16 Dec", with the year when it is not this one
+  const d = gymNoon(ds);
+  const o = Object.assign({ weekday: 'short', day: 'numeric', month: 'short' }, opts || {});
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  return d.toLocaleDateString(undefined, o);
+}
+function gymTime(w) {
+  const d = new Date(w.start);
+  return isNaN(d) ? '' : d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+function gymWeekLabel(mon) {
+  const cur = gymMonday(iso(new Date()));
+  if (mon === cur) return 'This week';
+  if (mon === gymShift(cur, -7)) return 'Last week';
+  const a = gymNoon(mon), b = gymNoon(gymShift(mon, 6));
+  const o = { day: 'numeric', month: 'short' };
+  if (b.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  try { return new Intl.DateTimeFormat(undefined, o).formatRange(a, b); }
+  catch { return a.toLocaleDateString(undefined, o) + ' – ' + b.toLocaleDateString(undefined, o); }
+}
+function gymAgo(ds, ref) {                                 // when, seen from the day `ref`
+  const n = Math.round((gymNoon(ref) - gymNoon(ds)) / 86400000);
+  if (n === 1) return 'yesterday';
+  if (n > 1 && n < 7) return gymNoon(ds).toLocaleDateString(undefined, { weekday: 'short' });
+  return gymDateLabel(ds, { weekday: undefined });
+}
+const gymMonthYear = (ds) => gymNoon(ds).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+const gymPl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+// ---- sets, as you would say them: "30 kg × 10 · 7 · 8"
+const gymNum = (n) => (Math.round(n * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
+function gymClock(sec) {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const p = (x) => String(x).padStart(2, '0');
+  return h ? h + ':' + p(m) + ':' + p(s) : m + ':' + p(s);
+}
+const GYM_TAG = { failure: ['F', 'To failure'], dropset: ['D', 'Drop set'] };
+// Runs of sets at the same weight collapse into one: the weight once, then
+// the reps. Warm-ups are their own run, muted, so they never read as work.
+function gymSetsHtml(sets) {
+  const runs = [];
+  (sets || []).forEach((s) => {
+    if (!s) return;
+    const warm = s.type === 'warmup';
+    let load, val, x = '';
+    if (s.km > 0) { load = null; val = gymNum(s.km) + ' km' + (s.sec > 0 ? ' in ' + gymClock(s.sec) : ''); }
+    else if (s.kg > 0) {
+      load = gymNum(s.kg) + ' kg';
+      if (s.reps != null) { val = String(s.reps); x = ' × '; }
+      else if (s.sec > 0) { val = gymClock(s.sec); x = ' for '; }
+      else val = '';
+    } else if (s.reps != null) { load = ''; val = String(s.reps); }       // your own weight
+    else if (s.sec > 0) { load = 'time'; val = gymClock(s.sec); }
+    else return;
+    const tag = GYM_TAG[s.type];
+    const item = escapeHtml(val) + (tag ? '<span class="gs-tag" title="' + tag[1] + '">' + tag[0] + '</span>' : '');
+    const last = runs[runs.length - 1];
+    if (last && load !== null && last.load === load && last.warm === warm && last.x === x) last.items.push(item);
+    else runs.push({ load, warm, x, items: [item] });
+  });
+  return runs.map((r) => {
+    const items = r.items.join(' · ');
+    let body;
+    if (r.load === null || r.load === 'time') body = items;
+    else if (r.load === '') body = items + ' <span class="u">reps</span>';
+    else body = escapeHtml(r.load) + (r.x ? r.x + items : '');
+    return '<span class="gs' + (r.warm ? ' warm" title="Warm-up' : '') + '">' + body + '</span>';
+  }).join('');
+}
+
+// ---- the week as seven dots
+function gymByDay(from, to) {
+  const by = new Map();
+  (gymData ? gymData.workouts : []).forEach((w) => {
+    const d = gymDayOf(w);
+    if (d < from || d > to) return;
+    if (!by.has(d)) by.set(d, []);
+    by.get(d).push(w);
+  });
+  return by;
+}
+function gymDaysHtml(mon, mark, big) {
+  const today = iso(new Date());
+  const by = gymByDay(mon, gymShift(mon, 6));
+  let html = '';
+  const trained = [];
+  for (let i = 0; i < 7; i++) {
+    const d = gymShift(mon, i);
+    const ws = by.get(d) || [];
+    if (ws.length) trained.push(gymNoon(d).toLocaleDateString(undefined, { weekday: 'short' }));
+    const tip = gymDateLabel(d) + (ws.length ? ' — ' + ws.map((w) => w.title || 'Workout').join(', ') : '');
+    const dot = '<i class="gym-dot' + (ws.length ? ' is-on' : '') + (d === mark ? ' is-now' : '') + (d > today ? ' is-later' : '') + '"'
+      + (big ? '' : ' title="' + escapeHtml(tip) + '"') + '></i>';
+    html += big
+      ? '<span class="gd' + (d === mark ? ' is-today' : '') + '" title="' + escapeHtml(tip) + '"><b>'
+        + escapeHtml(gymNoon(d).toLocaleDateString(undefined, { weekday: 'narrow' })) + '</b>' + dot + '</span>'
+      : dot;
+  }
+  const label = trained.length ? 'Trained ' + trained.join(', ') : 'No workouts';
+  return '<span class="' + (big ? 'gym-days' : 'gym-dots') + '" role="img" aria-label="' + escapeHtml(label) + '">' + html + '</span>';
+}
+// Weeks in a row with a workout, counting back from this one — or from last
+// week while this one has had none yet, since it is not over.
+function gymStreak() {
+  const weeks = new Set((gymData ? gymData.workouts : []).map((w) => gymMonday(gymDayOf(w))));
+  let mon = gymMonday(iso(new Date()));
+  if (!weeks.has(mon)) mon = gymShift(mon, -7);
+  let n = 0;
+  while (weeks.has(mon)) { n++; mon = gymShift(mon, -7); }
+  return n;
+}
+
+// ---- Today: one line, and only once something has been imported
+function renderGymToday() {
+  gymPaintToday();
+  if (!gymData || Date.now() - gymLoadedAt > 60000) gymLoad().then(gymPaintToday);
+}
+function gymPaintToday() {
+  const el = $('#gymToday'); if (!el) return;
+  const ws = gymData ? gymData.workouts : [];
+  const day = iso(current);
+  const on = ws.filter((w) => gymDayOf(w) === day);
+  const prev = on.length ? null : ws.find((w) => gymDayOf(w) < day);
+  if (!pageOn('gym') || (!on.length && !prev)) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  let msg;
+  if (on.length) {
+    const w = on[0], m = gymMinutes(w), n = new Set((w.exercises || []).map((e) => e.title)).size;
+    msg = '<b>' + escapeHtml(w.title || 'Workout') + '</b>' + (on.length > 1 ? ' + ' + (on.length - 1) + ' more' : '')
+      + (m ? ' · ' + m + ' min' : '') + (n ? ' · ' + gymPl(n, 'exercise') : '');
+  } else {
+    msg = 'Last workout: <b>' + escapeHtml(prev.title || 'Workout') + '</b> · ' + escapeHtml(gymAgo(gymDayOf(prev), day));
+  }
+  el.innerHTML = '<svg class="gt-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gym"/></svg>'
+    + '<span class="gt-msg">' + msg + '</span>' + gymDaysHtml(gymMonday(day), day, false);
+  el.style.display = '';
+  el.onclick = () => {
+    if (on.length) {
+      gymView = 'workouts'; gymLift = null; gymOpen.add(on[0].id); gymFocusId = on[0].id;
+      // A day further back than the weeks on show: show enough of them.
+      const back = Math.round((gymNoon(gymMonday(iso(new Date()))) - gymNoon(gymMonday(day))) / (7 * 86400000)) + 1;
+      gymWeeks = Math.max(gymWeeks, back);
+    }
+    openPage('gym');
+  };
+}
+
+// ---- the page
+async function renderGymPage(fresh) {
+  if (!gymData) $('#gymBody').innerHTML = '';
+  await gymLoad(fresh ? 5000 : 60000);
+  if (activePage !== 'gym') return;
+  gymPaint();
+}
+function gymPaint() {
+  const body = $('#gymBody'); if (!body || !gymData) return;
+  const ws = gymData.workouts;
+  const at = gymData.importedAt ? new Date(gymData.importedAt) : null;
+  $('#gymSub').textContent = !ws.length ? 'Your workouts, from Hevy.'
+    : !(at && !isNaN(at)) ? 'Your workouts, added by hand.'
+    : 'Updated from Hevy' + (at && !isNaN(at) ? ' · ' + at.toLocaleDateString(undefined,
+      at.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  $('#gymImportBtn').hidden = !ws.length;
+  $('#gymAddBtn').hidden = !ws.length;
+  if (!ws.length) {
+    body.innerHTML = gymEmptyHtml();
+    $('#gymEmptyImport').onclick = () => gymPickFile();
+    $('#gymEmptyAdd').onclick = () => gymOpenForm();
+    gymBusyUi(gymBusy);
+    return;
+  }
+  body.innerHTML = gymWeekHtml() + gymPaceHtml()
+    + '<div class="gym-bar"><div class="period-toggle" role="tablist" aria-label="Show">'
+    + '<button type="button" role="tab" data-gv="workouts" class="' + (gymView === 'workouts' ? 'active' : '') + '" aria-selected="' + (gymView === 'workouts') + '">Workouts</button>'
+    + '<button type="button" role="tab" data-gv="lifts" class="' + (gymView === 'lifts' ? 'active' : '') + '" aria-selected="' + (gymView === 'lifts') + '">Lifts</button>'
+    + '</div><span class="gb-n" id="gymBarEnd"></span></div>'
+    + '<div id="gymPane"></div>';
+  body.querySelectorAll('[data-gv]').forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.gv === gymView && !(gymView === 'lifts' && gymLift)) return;
+      if (b.dataset.gv === 'workouts' && gymLift && gymLiftFrom) return gymBackToWorkout();
+      gymView = b.dataset.gv;
+      gymLift = null; gymLiftFrom = null;
+      gymPaint();
+    };
+  });
+  gymPaintPane();
+}
+function gymWeekHtml() {
+  const today = iso(new Date()), mon = gymMonday(today);
+  const inWeek = [...gymByDay(mon, gymShift(mon, 6)).values()].flat();
+  const mins = inWeek.reduce((a, w) => a + (gymMinutes(w) || 0), 0);
+  const streak = gymStreak();
+  let v;
+  if (inWeek.length) v = gymPl(inWeek.length, 'workout') + (mins ? ' <span>· ' + gymTotal(mins) + '</span>' : '');
+  else {
+    const last = gymData.workouts.find((w) => gymDayOf(w) <= today);
+    v = 'Nothing yet' + (last ? ' <span>· last was ' + escapeHtml(last.title || 'a workout') + ', ' + escapeHtml(gymAgo(gymDayOf(last), today)) + '</span>' : '');
+  }
+  return '<div class="gym-week"><div><div class="gk-k">This week' + (streak >= 2 ? ' · ' + streak + ' weeks in a row' : '') + '</div>'
+    + '<div class="gk-v">' + v + '</div></div>' + gymDaysHtml(mon, today, true) + '</div>';
+}
+// Workouts a week, year by year — the same sums as gym.js yearly() and
+// overallPerWeek(), so the page and Claude say the same. A year runs from
+// 1 Jan, or from the first workout ever when that is later, to 31 Dec, or to
+// today for this one; both ends count. A year with none in between is there
+// as 0. Weeks are days / 7, not rounded; the rate to one decimal. A span
+// under a week is counted as one week: on 1 Jan, one workout is one a week
+// so far, not seven (gym.js perWeekOver has to do the same).
+const gymDayNo = (ds) => Date.UTC(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10)) / 86400000;
+function gymOver(n, from, to) {
+  const days = gymDayNo(to) - gymDayNo(from) + 1;
+  const weeks = days / 7;
+  return { workouts: n, weeks, days, perWeek: Math.round((n / Math.max(weeks, 1)) * 10) / 10, from, to };
+}
+function gymYearly(ws, today) {
+  const dates = ws.map(gymDayOf).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  if (!dates.length) return null;
+  const first = dates[0], latest = dates[dates.length - 1], ty = +today.slice(0, 4);
+  const per = new Map();
+  dates.forEach((d) => { const y = +d.slice(0, 4), p = per.get(y) || { n: 0, last: d }; p.n++; p.last = d; per.set(y, p); });
+  const years = [];
+  for (let y = Math.max(ty, +latest.slice(0, 4)); y >= +first.slice(0, 4); y--) {
+    const p = per.get(y);
+    if (y > ty && !p) continue;               // a year to come only if something is dated in it (a clock set wrong)
+    const jan1 = y + '-01-01';
+    const from = first > jan1 ? first : jan1;
+    let to = y < ty ? y + '-12-31' : y === ty ? today : p.last;
+    if (p && p.last > to) to = p.last;
+    years.push(Object.assign({ year: y }, gymOver(p ? p.n : 0, from, to), { current: y === ty, partial: from !== jan1 }));
+  }
+  return { years, overall: gymOver(dates.length, first, latest > today ? latest : today) };
+}
+function gymPaceHtml() {
+  const y = gymYearly(gymData.workouts, iso(new Date()));
+  if (!y || !y.years.length) return '';
+  const r1 = (n) => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const since = (ds) => gymNoon(ds).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const span = (x) => (x.days < 7 ? gymPl(x.days, 'day') : r1(x.weeks) + ' weeks');
+  const cols = y.years.map((x) => {
+    const tail = x.partial ? ' since ' + since(x.from) : x.current ? ' so far' : '';
+    const tip = gymPl(x.workouts, 'workout') + ' in ' + span(x) + (x.partial ? ', from ' + gymDateLabel(x.from, { weekday: undefined }) : '') + (x.current ? ', up to today' : '');
+    return '<div class="gp-y" title="' + escapeHtml(tip) + '"><div class="gp-v">' + escapeHtml(r1(x.perWeek)) + ' <span>a week</span></div>'
+      + '<div class="gp-s"><b>' + x.year + '</b> · ' + escapeHtml(gymPl(x.workouts, 'workout') + tail) + '</div></div>';
+  }).join('');
+  const all = y.years.length > 1
+    ? '<div class="gp-all" title="' + escapeHtml(gymPl(y.overall.workouts, 'workout') + ' in ' + span(y.overall) + ', since ' + gymDateLabel(y.overall.from, { weekday: undefined })) + '">'
+      + escapeHtml(r1(y.overall.perWeek)) + ' overall</div>'
+    : '';
+  return '<div class="gym-pace" aria-label="Workouts a week, by year"><div class="gp-h"><div class="gp-k">Per week</div>' + all + '</div>'
+    + '<div class="gp-ys">' + cols + '</div></div>';
+}
+function gymPaintPane() {
+  const pane = $('#gymPane'); if (!pane) return;
+  const end = $('#gymBarEnd');
+  if (gymView === 'lifts') return gymPaintLifts(pane, end);
+  const ws = gymData.workouts;
+  const first = ws.length ? gymDayOf(ws[ws.length - 1]) : null;
+  end.textContent = gymPl(ws.length, 'workout') + (first ? ' since ' + gymMonthYear(first) : '');
+  const oldest = gymShift(gymMonday(iso(new Date())), -7 * (gymWeeks - 1));
+  const shown = ws.filter((w) => gymDayOf(w) >= oldest);
+  let html = '', mon = null;
+  shown.forEach((w) => {
+    const m = gymMonday(gymDayOf(w));
+    if (m !== mon) {
+      html += (mon ? '</div>' : '') + '<div class="gym-sec">' + escapeHtml(gymWeekLabel(m)) + '</div><div class="gym-list">';
+      mon = m;
+    }
+    html += gymWorkoutHtml(w);
+  });
+  if (mon) html += '</div>';
+  else html = '<div class="gym-none">No workouts in the last ' + gymWeeks + ' weeks.</div>';
+  if (shown.length < ws.length) html += '<div class="gym-more"><button type="button" class="btn-ghost sm" id="gymOlder">Show older</button></div>';
+  pane.innerHTML = html;
+  gymBindWorkouts(pane);
+  const older = $('#gymOlder');
+  if (older) older.onclick = () => {
+    // Eight more weeks, or as many as it takes to reach an older workout:
+    // a month off would otherwise make the button look broken.
+    const before = shown.length;
+    do { gymWeeks += 8; } while (ws.filter((w) => gymDayOf(w) >= gymShift(gymMonday(iso(new Date())), -7 * (gymWeeks - 1))).length === before);
+    gymPaintPane();
+  };
+  if (gymFocusId) {
+    const card = pane.querySelector('.gym-wo[data-id="' + CSS.escape(gymFocusId) + '"]');
+    gymFocusId = null;
+    if (card) card.scrollIntoView({ block: 'center' });
+  }
+}
+function gymWorkoutHtml(w) {
+  const open = gymOpen.has(w.id);
+  const exs = Array.isArray(w.exercises) ? w.exercises : [];
+  const n = new Set(exs.map((e) => e.title)).size;
+  const m = gymMinutes(w);
+  const meta = [m ? m + ' min' : '', n ? gymPl(n, 'exercise') : ''].filter(Boolean).join(' · ');
+  return '<div class="gym-wo' + (open ? ' open' : '') + '" data-id="' + escapeHtml(w.id) + '">'
+    + '<button type="button" class="gw-head" aria-expanded="' + open + '">'
+    + '<span class="gw-main"><span class="gw-t">' + escapeHtml(w.title || 'Workout')
+    + (gymIsManual(w) ? '<span class="gw-hand" title="Added by hand here, not from Hevy">added by hand</span>' : '') + '</span>'
+    + '<span class="gw-when">' + escapeHtml(gymDateLabel(gymDayOf(w))) + (gymTime(w) ? ' · ' + escapeHtml(gymTime(w)) : '') + '</span></span>'
+    + '<span class="gw-meta">' + meta + '</span>'
+    + '<svg class="gw-caret" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev-r"/></svg></button>'
+    + '<div class="gw-body">' + (open ? gymWorkoutBody(w) : '') + '</div></div>';
+}
+function gymWorkoutBody(w) {
+  const exs = Array.isArray(w.exercises) ? w.exercises : [];
+  return (w.description ? '<p class="gw-desc">' + escapeHtml(w.description) + '</p>' : '')
+    + '<div class="gx">' + exs.map((e) =>
+      '<div class="gx-row"><button type="button" class="gx-name" data-lift="' + escapeHtml(e.title) + '" title="See this lift over time">'
+      + escapeHtml(e.title || 'Exercise') + '</button>'
+      + '<div class="gx-sets">' + (gymSetsHtml(e.sets) || '<span class="gs warm">No sets logged</span>') + '</div>'
+      + (e.notes ? '<div class="gx-note">' + escapeHtml(e.notes) + '</div>' : '') + '</div>').join('')
+    + '</div>'
+    // Only a workout typed in here can be changed here; Hevy owns the rest.
+    + (gymIsManual(w) ? '<div class="gw-acts">'
+      + '<button type="button" class="btn-ghost sm" data-gedit><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pencil"/></svg>Edit</button>'
+      + '<button type="button" class="btn-ghost sm gw-del" data-gdel><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>'
+      + '</div>' : '');
+}
+function gymBindWorkouts(root) {
+  root.querySelectorAll('.gym-wo').forEach((card) => {
+    const head = card.querySelector('.gw-head');
+    head.onclick = () => {
+      const id = card.dataset.id;
+      const w = gymData.workouts.find((x) => x.id === id);
+      if (!w) return;
+      const open = !gymOpen.has(id);
+      if (open) gymOpen.add(id); else gymOpen.delete(id);
+      card.classList.toggle('open', open);
+      head.setAttribute('aria-expanded', String(open));
+      const body = card.querySelector('.gw-body');
+      body.innerHTML = open ? gymWorkoutBody(w) : '';
+      gymBindLiftLinks(body);
+      gymBindHandActs(card);
+    };
+    gymBindLiftLinks(card);
+    gymBindHandActs(card);
+  });
+}
+function gymBindHandActs(card) {
+  const w = () => gymData && gymData.workouts.find((x) => x.id === card.dataset.id);
+  const ed = card.querySelector('[data-gedit]'), del = card.querySelector('[data-gdel]');
+  if (ed) ed.onclick = (e) => { e.stopPropagation(); const x = w(); if (x) gymOpenForm(x); };
+  if (del) del.onclick = (e) => { e.stopPropagation(); const x = w(); if (x) gymDeleteWorkout(x); };
+}
+function gymBindLiftLinks(root) {
+  root.querySelectorAll('[data-lift]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      // A lift opened from inside a workout leads back to that workout, not
+      // to the list of every lift.
+      const card = b.closest('.gym-wo');
+      const w = card && gymData && gymData.workouts.find((x) => x.id === card.dataset.id);
+      gymOpenLift(b.dataset.lift, w ? { id: w.id, title: w.title || 'Workout', y: window.scrollY } : null);
+    };
+  });
+}
+// Back to the workout a lift was opened from: open, where you were reading it.
+function gymBackToWorkout() {
+  const f = gymLiftFrom;
+  gymLiftFrom = null; gymLift = null; gymView = 'workouts';
+  gymOpen.add(f.id);
+  gymPaint();
+  window.scrollTo({ top: f.y, behavior: 'instant' });
+  const card = document.querySelector('#gymPane .gym-wo[data-id="' + CSS.escape(f.id) + '"]');
+  if (card) {
+    const r = card.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) card.scrollIntoView({ block: 'center' });
+  }
+}
+
+// ---- Lifts
+// Best weight per workout where there is weight; reps where there is only
+// your own; nothing for a lift you only time.
+function gymLiftSeries(trend) {
+  const pts = (Array.isArray(trend) ? trend : []).filter((p) => p && p.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const kg = pts.filter((p) => p.kg > 0);
+  if (kg.length) return { unit: 'kg', pts: kg.map((p) => ({ date: p.date, v: p.kg, reps: p.reps, e: p.e1rm > 0 ? p.e1rm : null })) };
+  const reps = pts.filter((p) => p.reps > 0);
+  return { unit: reps.length ? 'reps' : '', pts: reps.map((p) => ({ date: p.date, v: p.reps, e: null })) };
+}
+const gymUnit = (v, unit) => gymNum(v) + (unit === 'kg' ? ' kg' : unit === 'reps' ? ' reps' : '');
+// The best of each month. One light day (a deload, a different grip) is not
+// the story of a lift, and per workout the line was mostly that kind of noise.
+function gymByMonth(s) {
+  const m = new Map();
+  s.pts.forEach((p) => { const k = p.date.slice(0, 7); if (!m.has(k) || p.v > m.get(k).v) m.set(k, { date: p.date, v: p.v }); });
+  return { unit: s.unit, pts: [...m.values()] };
+}
+// A best set in words: "35 kg × 4", "12 reps", "7.11 km · 1:03:15", "1:30".
+// Distance before time: a run is how far, and then how long it took.
+function gymSetTxt(b) {
+  if (!b) return '—';
+  if (b.kg > 0) return escapeHtml(gymNum(b.kg)) + ' kg' + (b.reps != null ? ' <small>× ' + b.reps + '</small>' : '');
+  if (b.reps > 0) return escapeHtml(String(b.reps)) + ' <small>reps</small>';
+  if (b.km > 0) return escapeHtml(gymNum(b.km)) + ' <small>km</small>' + (b.sec > 0 ? ' <small>·</small> ' + escapeHtml(gymClock(b.sec)) : '');
+  if (b.sec > 0) return escapeHtml(gymClock(b.sec));
+  return '—';
+}
+function gymSpark(vals) {
+  const W = 96, H = 26, P = 3;
+  if (!vals.length) return '<svg class="gl-spark" viewBox="0 0 96 26" aria-hidden="true"></svg>';
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const xy = vals.map((v, i) => [vals.length < 2 ? W - P : P + (i * (W - 2 * P)) / (vals.length - 1),
+    hi === lo ? H / 2 : H - P - ((v - lo) / (hi - lo)) * (H - 2 * P)]);
+  const last = xy[xy.length - 1];
+  return '<svg class="gl-spark" viewBox="0 0 96 26" aria-hidden="true">'
+    + (xy.length > 1 ? '<polyline points="' + xy.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '"/>' : '')
+    + '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.2"/></svg>';
+}
+function gymChange(s) {
+  if (!s.pts.length) return '<span>—</span>';
+  const a = s.pts[0].v, b = s.pts[s.pts.length - 1].v;
+  return a === b ? '<b>' + escapeHtml(gymUnit(b, s.unit)) + '</b>'
+    : escapeHtml(gymNum(a)) + ' → <b>' + escapeHtml(gymUnit(b, s.unit)) + '</b>';
+}
+async function gymPaintLifts(pane, end) {
+  end.innerHTML = '';
+  if (gymLift) {
+    if (gymLift.stale) gymReloadLift();    // the old numbers stay until the new ones are in
+    return gymPaintLift(pane);
+  }
+  if (!gymLifts) {
+    pane.innerHTML = '<div class="gym-none">Gathering your lifts…</div>';
+    let list = [];
+    try {
+      const r = await fetch('/api/gym/exercises');
+      const j = r.ok ? await r.json() : [];
+      list = Array.isArray(j) ? j : (j && j.exercises) || [];
+    } catch {}
+    gymLifts = list.filter((x) => x && x.title)
+      .sort((a, b) => (String(b.last || '') > String(a.last || '') ? 1 : String(b.last || '') < String(a.last || '') ? -1 : 0));
+    if (activePage !== 'gym' || gymView !== 'lifts' || gymLift || $('#gymPane') !== pane) return;
+  }
+  end.innerHTML = '<input class="gym-filter" id="gymLiftQ" type="search" placeholder="Filter lifts…" aria-label="Filter lifts" autocomplete="off" />';
+  const q = $('#gymLiftQ');
+  q.value = gymLiftQ;
+  q.oninput = () => { gymLiftQ = q.value; gymPaintLiftList(pane); };
+  q.onkeydown = (e) => { if (e.key === 'Escape' && q.value) { e.stopPropagation(); q.value = ''; gymLiftQ = ''; gymPaintLiftList(pane); } };
+  gymPaintLiftList(pane);
+}
+function gymPaintLiftList(pane) {
+  const q = gymLiftQ.trim().toLowerCase();
+  const list = gymLifts.filter((x) => !q || x.title.toLowerCase().includes(q));
+  if (!gymLifts.length) { pane.innerHTML = '<div class="gym-none">No lifts yet.</div>'; return; }
+  if (!list.length) { pane.innerHTML = '<div class="gym-none">No lift matches “' + escapeHtml(gymLiftQ.trim()) + '”.</div>'; return; }
+  pane.innerHTML = '<div class="gym-lifts">' + list.map((x) => {
+    const s = gymByMonth(gymLiftSeries(x.trend));
+    const sub = [x.workouts ? gymPl(+x.workouts, 'workout') : '', x.last ? 'last ' + gymDateLabel(x.last, { weekday: undefined }) : ''].filter(Boolean).join(' · ');
+    return '<button type="button" class="gl-row" data-lift="' + escapeHtml(x.title) + '">'
+      + '<span class="gl-main"><span class="gl-t">' + escapeHtml(x.title) + '</span><span class="gl-s">' + escapeHtml(sub) + '</span></span>'
+      + gymSpark(s.pts.slice(-24).map((p) => p.v))
+      + '<span class="gl-ch">' + (s.pts.length || !x.best ? gymChange(s) : 'best <b>' + gymSetTxt(x.best).replace(/<\/?small>/g, '') + '</b>') + '</span></button>';
+  }).join('') + '</div>';
+  gymBindLiftLinks(pane);
+}
+async function gymOpenLift(name, from) {
+  const seq = ++gymLiftSeq;
+  gymView = 'lifts';
+  gymLift = { title: name, history: null };
+  gymLiftAll = false;
+  gymLiftFrom = from || null;
+  if (activePage !== 'gym') await openPage('gym');
+  else gymPaint();
+  const pane = $('#gymPane');
+  if (pane) { const top = pane.getBoundingClientRect().top + window.scrollY - 120; if (window.scrollY > top) window.scrollTo(0, Math.max(0, top)); }
+  const lift = await gymFetchLift(name);
+  if (seq !== gymLiftSeq || !gymLift) return;
+  gymLift = lift;
+  if (activePage === 'gym' && gymView === 'lifts') gymPaintPane();
+}
+async function gymFetchLift(name) {
+  try {
+    const r = await fetch('/api/gym/exercise?name=' + encodeURIComponent(name));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    return Object.assign({}, j, { title: j.title || name, history: Array.isArray(j.history) ? j.history : [] });
+  } catch {
+    return { title: name, history: [], failed: true };
+  }
+}
+// The open lift's workouts changed under it: its history again, in place —
+// no "Loading…", no scroll, and "Show all" stays as it was.
+async function gymReloadLift() {
+  const L = gymLift;
+  if (!L || !L.stale) return;
+  L.stale = false;
+  const seq = gymLiftSeq;
+  const lift = await gymFetchLift(L.title);
+  if (seq !== gymLiftSeq || gymLift !== L) return;
+  gymLift = lift;
+  if (activePage === 'gym' && gymView === 'lifts') gymPaintPane();
+}
+function gymPaintLift(pane) {
+  const L = gymLift;
+  const from = gymLiftFrom;
+  let html = '<button type="button" class="gl-back" id="gymLiftBack"' + (from ? ' title="Back to this workout"' : '') + '>'
+    + '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev-l"/></svg><span>' + escapeHtml(from ? from.title : 'Lifts') + '</span></button>'
+    + '<h3 class="gl-title">' + escapeHtml(L.title) + '</h3>';
+  if (!L.history) html += '<div class="gl-sub">Loading…</div>';
+  else if (!L.history.length) html += '<div class="gl-sub">' + (L.failed ? 'Could not load this lift just now.' : 'Not in any workout yet.') + '</div>';
+  else {
+    // Oldest first, for the chart and for spotting records.
+    const hist = L.history.filter((h) => h && h.date).slice()
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const s = gymLiftSeries(hist.map((h) => ({ date: h.date, kg: h.best && h.best.kg, reps: h.best && h.best.reps, e1rm: h.e1rm })));
+    let top = -Infinity;
+    const pr = new Set();
+    hist.forEach((h, i) => {
+      const v = s.unit === 'kg' ? h.best && h.best.kg : s.unit === 'reps' ? h.best && h.best.reps : null;
+      if (v == null || !(v > 0)) return;
+      if (i > 0 && v > top) pr.add(h);
+      top = Math.max(top, v);
+    });
+    html += '<div class="gl-sub">' + gymPl(hist.length, 'workout') + ' since ' + escapeHtml(gymMonthYear(hist[0].date)) + '</div>';
+    // The three numbers worth knowing. The server's records where it gives
+    // them, so the page and Claude agree; worked out here otherwise.
+    let best = L.best && L.best.date ? L.best : null;
+    let bestE = L.best1RM && L.best1RM.value > 0 ? { v: L.best1RM.value, date: L.best1RM.date } : null;
+    if (!best) hist.forEach((h) => {
+      const b = h.best;
+      if (b && (b.kg > 0 || b.reps > 0)) {
+        if (!best || (b.kg || 0) > (best.kg || 0) || ((b.kg || 0) === (best.kg || 0) && (b.reps || 0) > (best.reps || 0))) best = Object.assign({ date: h.date }, b);
+      }
+    });
+    if (!bestE) hist.forEach((h) => { if (h.e1rm > 0 && (!bestE || h.e1rm > bestE.v)) bestE = { v: h.e1rm, date: h.date }; });
+    const tile = (v, l) => '<div class="gl-stat"><div class="v">' + v + '</div><div class="l">' + l + '</div></div>';
+    html += '<div class="gl-stats">'
+      + tile(gymSetTxt(best), 'Best set' + (best ? ' · ' + escapeHtml(gymDateLabel(best.date, { weekday: undefined })) : ''))
+      + (s.unit === 'kg'
+        ? tile(bestE ? escapeHtml(gymNum(Math.round(bestE.v * 10) / 10)) + ' kg' : '—', 'Best est. 1RM' + (bestE ? ' · ' + escapeHtml(gymDateLabel(bestE.date, { weekday: undefined })) : ''))
+        : tile(String(hist.length), 'Workouts'))
+      + tile(s.pts.length ? gymChange(gymByMonth(s)) : '—', 'First month → latest')
+      + '</div>';
+    if (s.pts.length > 1) {
+      html += '<div class="gl-chart" id="gymChart"></div>'
+        + '<div class="gl-legend"><span><i></i>' + (s.unit === 'kg' ? 'Heaviest set' : 'Most reps') + '</span>'
+        + (s.pts.some((p) => p.e) ? '<span><i class="e"></i>Est. 1RM</span>' : '') + '</div>';
+    }
+    const rows = hist.slice().reverse();
+    const shown = gymLiftAll ? rows : rows.slice(0, 12);
+    html += '<div class="gym-sec">History</div><div class="gl-hist">' + shown.map((h) =>
+      '<div class="gh-row"><div class="gh-d">' + escapeHtml(gymDateLabel(h.date))
+      + '<span class="gh-w">' + escapeHtml(h.workoutTitle || '') + '</span></div>'
+      + '<div class="gx-sets">' + gymSetsHtml(h.sets) + '</div>'
+      + '<div class="gh-e">' + (pr.has(h) ? '<span class="gh-pr" title="Heavier than any workout before it">PR</span>' : '')
+      + (h.e1rm > 0 ? '<span title="Estimated one-rep max">≈ ' + escapeHtml(gymNum(Math.round(h.e1rm * 10) / 10)) + ' kg</span>' : '') + '</div></div>').join('')
+      + '</div>'
+      + (rows.length > shown.length ? '<div class="gym-more"><button type="button" class="btn-ghost sm" id="gymLiftAll">Show all ' + rows.length + '</button></div>' : '');
+    pane.innerHTML = html;
+    if (s.pts.length > 1) gymDrawChart($('#gymChart'), s, pr);
+    const all = $('#gymLiftAll');
+    if (all) all.onclick = () => { gymLiftAll = true; gymPaintPane(); };
+  }
+  if (!L.history || !L.history.length) pane.innerHTML = html;
+  $('#gymLiftBack').onclick = () => { if (gymLiftFrom) gymBackToWorkout(); else { gymLift = null; gymPaintPane(); } };
+}
+// A small line chart, drawn at the size it is shown so the text stays crisp:
+// the heaviest set per workout, and the estimated one-rep max dashed behind it.
+function gymDrawChart(box, s, prs) {
+  if (!box) return;
+  const W = Math.max(280, box.clientWidth - 32), H = 190;
+  const L = 34, R = 8, T = 10, B = 22;
+  const pts = s.pts.map((p) => Object.assign({ t: gymNoon(p.date).getTime() }, p));
+  const all = pts.map((p) => p.v).concat(pts.filter((p) => p.e).map((p) => p.e));
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (hi === lo) { lo -= 1; hi += 1; }
+  const steps = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500];
+  const step = steps.find((x) => (hi - lo) / x <= 4) || 1000;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const X = (t) => L + (t1 === t0 ? (W - L - R) / 2 : ((t - t0) / (t1 - t0)) * (W - L - R));
+  const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/>'
+      + '<text class="ax" x="' + (L - 8) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + escapeHtml(gymNum(v)) + '</text>';
+  }
+  // Dates along the bottom: the first of a month, every one, two, three, six
+  // or twelve months — as many as fit without crowding. Under two months,
+  // just the first and last day.
+  const ticks = [];
+  if (t1 - t0 < 60 * 86400000) {
+    [t0, t1].filter((t, i) => i === 0 || t1 > t0).forEach((t) =>
+      ticks.push({ t, label: new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }));
+  } else {
+    const maxTicks = Math.max(2, Math.floor((W - L - R) / 110));
+    const a = new Date(t0), months = [];
+    for (let d = new Date(a.getFullYear(), a.getMonth() + 1, 1, 12); d.getTime() <= t1; d.setMonth(d.getMonth() + 1)) months.push(new Date(d));
+    const every = [1, 2, 3, 6, 12, 24].find((k) => Math.ceil(months.length / k) <= maxTicks) || 24;
+    months.filter((d) => (d.getFullYear() * 12 + d.getMonth()) % every === 0).forEach((d) =>
+      ticks.push({ t: d.getTime(), label: d.toLocaleDateString(undefined, every >= 12 || d.getMonth() === 0 ? { month: 'short', year: 'numeric' } : { month: 'short' }) }));
+  }
+  ticks.forEach((k, i) => {
+    const x = X(k.t);
+    const anchor = ticks.length === 2 && t1 - t0 < 60 * 86400000 ? (i === 0 ? 'start' : 'end') : x < L + 30 ? 'start' : x > W - R - 30 ? 'end' : 'middle';
+    g += '<text class="ax" x="' + x.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="' + anchor + '">' + escapeHtml(k.label) + '</text>';
+  });
+  const path = (key) => {
+    let d = '', pen = false;
+    pts.forEach((p) => {
+      if (p[key] == null) { pen = false; return; }
+      d += (pen ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p[key]).toFixed(1);
+      pen = true;
+    });
+    return d;
+  };
+  if (pts.some((p) => p.e)) g += '<path class="s2" d="' + path('e') + '"/>';
+  g += '<path class="s1" d="' + path('v') + '"/>';
+  const prDates = new Set([...prs].map((h) => h.date));
+  const dots = pts.length <= 60;
+  pts.forEach((p, i) => {
+    const tip = gymDateLabel(p.date) + ' · ' + gymUnit(p.v, s.unit) + (s.unit === 'kg' && p.reps != null ? ' × ' + p.reps : '')
+      + (p.e ? ' · est. 1RM ' + gymNum(Math.round(p.e * 10) / 10) + ' kg' : '') + (prDates.has(p.date) ? ' · PR' : '');
+    const show = dots || prDates.has(p.date) || i === pts.length - 1;
+    g += '<circle class="hit" cx="' + X(p.t).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="8"><title>' + escapeHtml(tip) + '</title></circle>'
+      + (show ? '<circle class="p1' + (prDates.has(p.date) ? ' pr' : '') + '" cx="' + X(p.t).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="2.8" pointer-events="none"/>' : '');
+  });
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="'
+    + escapeHtml((s.unit === 'kg' ? 'Heaviest set' : 'Most reps') + ' per workout, ' + gymMonthYear(s.pts[0].date) + ' to ' + gymMonthYear(s.pts[s.pts.length - 1].date)) + '">' + g + '</svg>';
+}
+let gymResizeT = null;
+addEventListener('resize', () => {
+  clearTimeout(gymResizeT);
+  gymResizeT = setTimeout(() => {
+    if (activePage === 'gym' && gymView === 'lifts' && gymLift && gymLift.history && gymLift.history.length) gymPaintPane();
+  }, 150);
+});
+
+// ---- nothing imported yet
+function gymEmptyHtml() {
+  return '<div class="gym-empty">'
+    + '<div class="ge-ic" aria-hidden="true">🏋️</div>'
+    + '<h3>Bring your workouts over from Hevy</h3>'
+    + '<p class="ge-s">Export them from the phone once, and they live here too.</p>'
+    + '<ol class="gym-steps">'
+    + '<li><span>In Hevy, open <b>Profile → Settings</b> (the gear), then <b>Export &amp; Import Data → Export Workouts</b>.</span></li>'
+    + '<li><span>AirDrop the file to this Mac. It lands in <b>Downloads</b>.</span></li>'
+    + '<li><span>Import it here, or drop the <b>.csv</b> anywhere on this page.</span></li>'
+    + '</ol>'
+    + '<div class="ge-acts"><button type="button" class="btn-primary" id="gymEmptyImport"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-import"/></svg>Import from Hevy</button>'
+    + '<button type="button" class="btn-ghost" id="gymEmptyAdd"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add one by hand</button></div>'
+    + '<div class="ge-foot">' + (gymData && gymData.corrupt
+      ? 'The workouts saved here could not be read. Importing your export again puts them back.'
+      : 'Importing again later is safe: only new and edited workouts change.') + '</div>'
+    + '</div>';
+}
+
+// ---- importing
+function gymPickFile() {
+  const inp = $('#gymFile'); if (!inp || gymBusy) return;
+  inp.value = '';
+  inp.click();                       // first, while the click or key still counts as yours
+  if (activePage !== 'gym') openPage('gym');
+}
+function gymBusyUi(on) {
+  ['#gymImportBtn', '#gymEmptyImport'].forEach((sel) => {
+    const b = $(sel); if (!b) return;
+    b.disabled = on;
+    b.lastChild.textContent = on ? 'Importing…' : 'Import from Hevy';
+  });
+}
+function gymToast(msg, ms) {
+  flash(msg);
+  const el = $('#saved');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), ms || 3200);
+}
+function gymImportedMsg(j) {
+  const a = +j.added || 0, u = +j.updated || 0, sk = +j.skipped || 0;
+  let m = a ? 'Imported ' + gymPl(a, 'new workout') + (u ? ' (' + u + ' updated)' : '')
+    : u ? 'Updated ' + gymPl(u, 'workout')
+    : 'Already up to date: nothing new in that file';
+  if (sk) m += ' · ' + gymPl(sk, 'row') + ' skipped';
+  return m;
+}
+async function gymImport(file) {
+  if (gymBusy || !file) return;
+  if (!/\.csv$/i.test(file.name || '') && !/csv/i.test(file.type || '')) {
+    gymToast('That isn’t a .csv file. Hevy exports your workouts as one.', 4200);
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) { gymToast('That file is too big to be a Hevy export.', 4200); return; }
+  gymBusy = true; gymBusyUi(true);
+  try {
+    const csv = await file.text();
+    let r;
+    try {
+      r = await fetch('/api/gym/import', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csv, name: file.name || 'workouts.csv' }) });
+    } catch { throw new Error('Couldn’t reach Task Notes to import that file. Try again in a moment.'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      // The server's words, except the one that names CSV columns.
+      if (/look like a Hevy export/i.test(j.error || '')) throw new Error('That doesn’t look like a Hevy workout export.');
+      throw new Error(j.error || (r.status === 413 ? 'That file is too big to be a Hevy export.' : 'That file didn’t import (error ' + r.status + ').'));
+    }
+    gymLifts = null;
+    if (gymLift) gymLift = null;
+    await gymLoad(0);
+    await gymRebaseRev();
+    if (activePage === 'gym') gymPaint();
+    gymPaintToday();
+    gymToast(gymImportedMsg(j));
+    // A workout you typed in that Hevy's file now has as well (logged in
+    // both): offer to drop yours, so it isn't counted twice.
+    const dup = (j.possibleDuplicates || [])[0];
+    if (dup && dup.manualId) {
+      const day = gymNoon(dup.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+      setTimeout(() => offerAction('Your “' + (dup.manualTitle || 'workout') + '” (' + day + ') looks like Hevy’s “' + (dup.hevyTitle || 'workout') + '”',
+        'Remove mine', async () => {
+          const w = ((gymData && gymData.workouts) || []).find((x) => x.id === dup.manualId);
+          if (w) await gymDeleteWorkout(w);
+        }), 1800);
+    }
+  } catch (e) {
+    gymToast((e && e.message) || 'That file didn’t import.', 4800);
+  } finally {
+    gymBusy = false; gymBusyUi(false);
+  }
+}
+// Our own import is not news from elsewhere.
+async function gymRebaseRev() {
+  try {
+    const r = await (await fetch('/api/rev?date=' + iso(current))).json();
+    Object.keys((r && r.stores) || {}).forEach((k) => { if (/^gym/.test(k) && knownRev.stores) knownRev.stores[k] = r.stores[k]; });
+  } catch {}
+}
+$('#gymImportBtn').onclick = () => gymPickFile();
+$('#gymFile').onchange = () => {
+  const f = $('#gymFile').files && $('#gymFile').files[0];
+  if (f) gymImport(f);
+};
+// A .csv dropped anywhere while the Gym page is open is an import.
+let gymDragDepth = 0;
+const gymDragsFile = (e) => activePage === 'gym' && !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+// The frame covers the part of the page on screen, 10px outside it where it
+// can, so the words are in view however far down the page is scrolled.
+function gymDropFrame() {
+  const pg = $('#page-gym'); if (!pg) return;
+  const r = pg.getBoundingClientRect();
+  const top = Math.max(r.top - 10, 8), bot = Math.min(r.bottom + 10, innerHeight - 8);
+  pg.style.setProperty('--gd-t', Math.round(top - r.top) + 'px');
+  pg.style.setProperty('--gd-h', Math.max(0, Math.round(bot - top)) + 'px');
+}
+document.addEventListener('dragenter', (e) => {
+  if (!gymDragsFile(e)) return;
+  e.preventDefault();
+  gymDragDepth++;
+  gymDropFrame();
+  $('#page-gym').classList.add('dropping');
+});
+document.addEventListener('dragover', (e) => {
+  if (!gymDragsFile(e)) return;
+  e.preventDefault();
+  gymDropFrame();                    // the page may scroll under a held file
+  e.dataTransfer.dropEffect = 'copy';
+});
+document.addEventListener('dragleave', (e) => {
+  if (!gymDragsFile(e)) return;
+  if (--gymDragDepth <= 0) { gymDragDepth = 0; $('#page-gym').classList.remove('dropping'); }
+});
+document.addEventListener('drop', (e) => {
+  if (!gymDragsFile(e)) return;
+  e.preventDefault();
+  gymDragDepth = 0;
+  $('#page-gym').classList.remove('dropping');
+  const files = [...(e.dataTransfer.files || [])];
+  const f = files.find((x) => /\.csv$/i.test(x.name)) || files[0];
+  if (f) gymImport(f);
+});
+
+// ---- a workout typed in by hand
+// Add workout (the button, ⌘K) opens the same kind of sheet as the event
+// editor. The form is its own state — read back when saving, so a save that
+// fails loses nothing and the sheet stays open to try again. The server keeps
+// it as source "manual"; only those can be edited or deleted here.
+const GYM_TYPES = ['normal', 'warmup', 'failure', 'dropset'];
+const GYM_TYPE_TXT = { normal: 'Normal set', warmup: 'Warm-up', failure: 'To failure', dropset: 'Drop set' };
+const GYM_TYPE_MARK = { warmup: 'W', failure: 'F', dropset: 'D' };
+// How an exercise is measured: the two fields of a set and the word between.
+const GYM_KINDS = ['weight', 'time', 'distance'];
+const GYM_KIND_COLS = { weight: ['kg', '×', 'reps'], time: ['time', '', ''], distance: ['km', '', 'time'] };
+const GYM_KIND_TXT = { weight: 'kilos and reps', time: 'time', distance: 'distance and time' };
+let gymFormFor = null;       // the hand-added workout being edited; null for a new one
+let gymFormPast = null;      // gymPast(), taken when the form opens
+let gymFormWas = '';         // the form as it opened: closing asks first only if that changed
+let gymFormBack = null;      // what had the focus before, to give it back
+
+const gymIsManual = (w) => !!w && w.source === 'manual';
+const gymKey = (t) => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const gymIco = (id) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#' + id + '"/></svg>';
+
+// What was done before, newest first, one of each: titles (and the workout
+// each last was), and exercises with the sets of the last time they were done.
+function gymPast(skipId) {
+  const titles = [], byTitle = new Map(), ex = new Map();
+  (gymData ? gymData.workouts : []).forEach((w) => {
+    if (w.id === skipId) return;
+    const tk = gymKey(w.title);
+    if (tk && !byTitle.has(tk)) { byTitle.set(tk, w); titles.push(String(w.title).trim()); }
+    (w.exercises || []).forEach((e) => {
+      const k = gymKey(e && e.title);
+      if (!k) return;
+      // workouts / last: how often and when, as /api/gym/exercises has them,
+      // for gymResolve to break a tie the way the server does.
+      if (!ex.has(k)) ex.set(k, { title: String(e.title).trim(), wid: w.id, sets: [], workouts: 0, last: gymDayOf(w), seen: null });
+      const x = ex.get(k);
+      if (x.seen !== w.id) { x.seen = w.id; x.workouts++; }
+      if (x.wid === w.id) x.sets.push(...(e.sets || []).filter(Boolean));   // one done in two blocks is one
+    });
+  });
+  return { titles, byTitle, ex };
+}
+
+// ---- what a typed exercise name means
+// gym.js resolveExercise(), line for line — the rule Claude's log_workout
+// files a name under — so "lat pulldown" typed here and "lat pulldown" said
+// to Claude land on the same lift. Change one, change the other.
+//   → { title, given, how: "exact" | "match" | "unsure" | "new", alternatives }
+const GYM_ALIAS = Object.assign(Object.create(null), { db: 'dumbbell', dbs: 'dumbbell', bb: 'barbell', kb: 'kettlebell', ez: 'ez',
+  ohp: 'overhead press', rdl: 'romanian deadlift', bw: 'bodyweight', pullup: 'pull up', chinup: 'chin up', pushup: 'push up',
+  situp: 'sit up', flye: 'fly', calve: 'calf' });
+function gymStem(w) {
+  if (w.length < 3 || /\d/.test(w) || /(ss|us|is)$/.test(w)) return w;
+  if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
+  if (/(ss|ch|sh|x)es$/.test(w)) return w.slice(0, -2);
+  return w.endsWith('s') ? w.slice(0, -1) : w;
+}
+const gymWords = (s) => gymKey(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+  .map((w) => GYM_ALIAS[w] || GYM_ALIAS[gymStem(w)] || gymStem(w)).join(' ').split(' ').filter(Boolean);
+function gymNearWord(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1 || a.length < 4) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+}
+function gymMatchScore(query, title) {
+  const q = gymWords(query), t = gymWords(title);
+  if (!q.length) return 0;
+  const joined = t.slice(1).map((x, k) => t[k] + x);
+  const said = [];
+  let score = 0;
+  for (let k = 0; k < q.length; k++) {
+    const w = q[k], two = k + 1 < q.length ? w + q[k + 1] : null;
+    if (t.includes(w)) { score += 2; said.push(w); }
+    else if (two && t.includes(two)) { score += 4; said.push(two); k++; }
+    else if (joined.includes(w)) { score += 2; said.push(w); }
+    else if (w.length >= 3 && t.some((x) => x.startsWith(w))) { score += 1.5; said.push(w); }
+    else if (t.some((x) => gymNearWord(w, x))) { score += 1; said.push(w); }
+    else return 0;
+  }
+  if (t.join(' ').includes(said.join(' '))) score += 1;
+  if (said.every((w, k) => t[k] === w)) score += 0.5;
+  return score - Math.max(0, t.length - said.length) * 0.1;
+}
+const GYM_MOVES = new Set(['weighted', 'assisted']);
+function gymExtraWords(q, title) {
+  const out = gymWords(String(title).replace(/\([^)]*\)/g, ' '));
+  const kit = (String(title).match(/\([^)]*\)/g) || []).flatMap((b) => gymWords(b)).filter((w) => GYM_MOVES.has(w));
+  const t = out.concat(kit);
+  const said = t.map((x) => q.some((w) => w === x || (w.length >= 3 && x.startsWith(w)) || gymNearWord(w, x)));
+  for (let k = 0; k + 1 < t.length; k++) if (q.includes(t[k] + t[k + 1])) said[k] = said[k + 1] = true;
+  for (let k = 0; k + 1 < q.length; k++) t.forEach((x, j) => { if (x === q[k] + q[k + 1]) said[j] = true; });
+  return t.filter((_, k) => !said[k]);
+}
+function gymResolve(list, name) {
+  const given = String(name == null ? '' : name).trim().replace(/\s+/g, ' ');
+  const done = (title, how, alternatives) => ({ title, given, how, alternatives: alternatives || [] });
+  const all = list || [];
+  const exact = all.find((x) => gymKey(x.title) === gymKey(given));
+  if (exact) return done(exact.title, 'exact');
+  const q = gymWords(given);
+  if (!q.length) return done(given, 'new');
+  const same = all.filter((x) => gymWords(x.title).join(' ') === q.join(' ')
+    || gymWords(x.title).join('') === q.join(''));
+  if (same.length === 1) return done(same[0].title, 'match');
+  const uses = (x) => x.workouts || 0;
+  const scored = all.map((x) => ({ x, s: gymMatchScore(given, x.title) })).filter((r) => r.s > 0)
+    .sort((a, b) => b.s - a.s || uses(b.x) - uses(a.x) || (a.x.last < b.x.last ? 1 : -1));
+  if (!scored.length) return done(given, 'new');
+  const plain = (x) => uses(x) >= 5 || !gymExtraWords(q, x.title).length;
+  const strong = scored[0].s >= 1.5 * q.length;
+  const close = strong ? scored.filter((r) => scored[0].s - r.s < 1).map((r) => r.x) : [];
+  if (close.length === 1 && plain(close[0])) return done(close[0].title, 'match');
+  const core = (t) => gymWords(String(t).replace(/\([^)]*\)/g, ' ')).join(' ');
+  const bare = all.filter((x) => core(x.title) === q.join(' '));
+  if (bare.length === 1 && plain(bare[0])) return done(bare[0].title, 'match');
+  const pool = (bare.length ? bare : close).slice().sort((a, b) => uses(b) - uses(a));
+  if (pool.length > 1 && uses(pool[0]) >= 5 && uses(pool[0]) >= 4 * uses(pool[1])) return done(pool[0].title, 'match');
+  return done(given, 'unsure', (pool.length ? pool : scored.map((r) => r.x)).slice(0, 3).map((x) => x.title));
+}
+// What an exercise is measured in, as gym.js counts it.
+function gymKindOf(sets) {
+  const ss = (sets || []).filter(Boolean);
+  if (ss.some((s) => s.kg > 0 || s.reps > 0)) return 'weight';
+  if (ss.some((s) => s.km > 0)) return 'distance';
+  if (ss.some((s) => s.sec > 0)) return 'time';
+  return 'weight';
+}
+// The set to beat from last time: the heaviest work set, more reps breaking
+// a tie (as the Lifts page has it); the farthest or longest for the rest.
+function gymTopSet(sets) {
+  const all = (sets || []).filter(Boolean);
+  const work = all.filter((s) => s.type !== 'warmup');
+  const key = (s) => [s.kg || 0, s.reps || 0, s.km || 0, s.sec || 0];
+  const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+  let best = null;
+  (work.length ? work : all).forEach((s) => { if (!best || cmp(key(s), key(best)) > 0) best = s; });
+  return best;
+}
+
+// ---- numbers in and out of the fields
+const gymFmt = (n) => (n == null || !isFinite(n) ? '' : String(Math.round(n * 100) / 100));
+function gymNumIn(v) {                     // "27.5" or "27,5" → 27.5; "" → null; anything else → NaN
+  v = String(v == null ? '' : v).trim().replace(',', '.');
+  if (!v) return null;
+  return /^(\d+\.?\d*|\.\d+)$/.test(v) ? parseFloat(v) : NaN;
+}
+function gymClockIn(v) {                   // "1:30", "1:02:03", or plain seconds
+  v = String(v == null ? '' : v).trim();
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return +v;
+  const m = v.match(/^(?:(\d+):)?(\d+):([0-5]?\d)$/);
+  return m ? (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) : NaN;
+}
+// A stored set as the strings its fields show; what the kind has no field
+// for (and rpe) rides along unseen, so editing never drops it.
+function gymSetVals(s, kind) {
+  s = s || {};
+  const v = { type: GYM_TYPES.includes(s.type) ? s.type : 'normal', kg: '', reps: '', km: '', sec: '', keep: {} };
+  const shown = kind === 'time' ? ['sec'] : kind === 'distance' ? ['km', 'sec'] : ['kg', 'reps'];
+  ['kg', 'reps', 'km', 'sec', 'rpe'].forEach((k) => {
+    if (s[k] == null || !(typeof s[k] === 'number')) return;
+    if (!shown.includes(k)) v.keep[k] = s[k];
+    else v[k] = k === 'sec' ? gymClock(s[k]) : gymFmt(s[k]);
+  });
+  return v;
+}
+
+// ---- the form's pieces
+function gymSetHtml(kind, v, ph) {
+  v = v || { type: 'normal' }; ph = ph || {};
+  const inp = (cls, val, hint, mode, label) => '<input class="gf-in gf-num ' + cls + '" inputmode="' + mode + '" autocomplete="off" spellcheck="false" aria-label="' + label
+    + '" value="' + escapeHtml(val || '') + '" placeholder="' + escapeHtml(hint) + '" />';
+  let f;
+  if (kind === 'time') f = inp('gf-sec', v.sec, ph.sec || 'm:ss', 'numeric', 'Time') + '<span></span><span></span>';
+  else if (kind === 'distance') f = inp('gf-km', v.km, ph.km || '', 'decimal', 'Kilometres') + '<span></span>' + inp('gf-sec', v.sec, ph.sec || 'm:ss', 'numeric', 'Time');
+  else f = inp('gf-kg', v.kg, ph.kg || '', 'decimal', 'Kilos') + '<span class="gf-times" aria-hidden="true">×</span>' + inp('gf-reps', v.reps, ph.reps || '', 'numeric', 'Reps');
+  const keep = v.keep && Object.keys(v.keep).length ? ' data-keep="' + escapeHtml(JSON.stringify(v.keep)) + '"' : '';
+  const stash = v.stash && Object.keys(v.stash).length ? ' data-stash="' + escapeHtml(JSON.stringify(v.stash)) + '"' : '';
+  return '<div class="gf-set"' + keep + stash + '><button type="button" class="gf-type" data-type="' + (v.type || 'normal') + '"></button>' + f
+    + '<button type="button" class="gf-rm" title="Remove this set" aria-label="Remove this set">' + gymIco('i-x') + '</button></div>';
+}
+function gymColsHtml(kind) {
+  const c = GYM_KIND_COLS[kind];
+  const next = GYM_KINDS[(GYM_KINDS.indexOf(kind) + 1) % GYM_KINDS.length];
+  return '<div class="gf-cols"><span aria-hidden="true">Set</span>'
+    + '<button type="button" class="gf-kind" title="Measured in ' + GYM_KIND_TXT[kind] + ' — click for ' + GYM_KIND_TXT[next] + '"'
+    + ' aria-label="Measured in ' + GYM_KIND_TXT[kind] + '. Change to ' + GYM_KIND_TXT[next] + '">'
+    + '<span>' + c[0] + '</span><span class="x"></span><span>' + c[2] + '</span></button><span></span></div>';
+}
+// One exercise: its name, then its sets. `ph` is last time's top set, shown
+// as the hint in every empty set (a hint, never a value).
+function gymExHtml(e, kind, ph) {
+  e = e || {};
+  const sets = e.sets && e.sets.length ? e.sets.map((s) => gymSetVals(s, kind)) : [{ type: 'normal' }];
+  return '<div class="gf-ex" data-kind="' + kind + '"' + (e.notes ? ' data-notes="' + escapeHtml(e.notes) + '"' : '') + '>'
+    + '<div class="gf-ex-h"><input class="gf-in gf-name" list="gwfExNames" autocomplete="off" spellcheck="false" maxlength="120" aria-label="Exercise"'
+    + ' placeholder="Exercise, e.g. Lat Pulldown (Cable)" value="' + escapeHtml(e.title || '') + '" />'
+    + '<button type="button" class="gf-rmx" title="Remove this exercise" aria-label="Remove this exercise">' + gymIco('i-x') + '</button></div>'
+    + '<div class="gf-note" aria-live="polite" hidden></div>'
+    + '<div class="gf-sets">' + gymColsHtml(kind) + sets.map((v) => gymSetHtml(kind, v, ph)).join('') + '</div>'
+    + '<button type="button" class="gf-add gf-add-set">' + gymIco('i-plus') + 'Set</button></div>';
+}
+// The hint from last time, as strings for the fields.
+function gymHintOf(top, kind) {
+  if (!top) return null;
+  if (kind === 'time') return { sec: top.sec > 0 ? gymClock(top.sec) : '' };
+  if (kind === 'distance') return { km: top.km > 0 ? gymFmt(top.km) : '', sec: top.sec > 0 ? gymClock(top.sec) : '' };
+  return { kg: top.kg > 0 ? gymFmt(top.kg) : '', reps: top.reps != null ? String(top.reps) : '' };
+}
+function gymRenumber(ex) {
+  let n = 0;
+  ex.querySelectorAll('.gf-type').forEach((b) => {
+    const t = b.dataset.type;
+    if (t !== 'warmup') n++;
+    const next = GYM_TYPES[(GYM_TYPES.indexOf(t) + 1) % GYM_TYPES.length];
+    b.textContent = GYM_TYPE_MARK[t] || String(n);
+    b.title = GYM_TYPE_TXT[t] + ' — click for ' + GYM_TYPE_TXT[next].toLowerCase();
+    b.setAttribute('aria-label', GYM_TYPE_TXT[t] + '. Change to ' + GYM_TYPE_TXT[next].toLowerCase());
+  });
+}
+// A row's fields as typed, and its hints.
+function gymRowRaw(row) {
+  const g = (c) => { const i = row.querySelector('.' + c); return i ? { v: i.value.trim(), ph: i.placeholder } : { v: '', ph: '' }; };
+  return { kg: g('gf-kg'), reps: g('gf-reps'), km: g('gf-km'), sec: g('gf-sec') };
+}
+const gymRowEmpty = (row) => [...row.querySelectorAll('input')].every((i) => !i.value.trim());
+// The fields each kind has.
+const GYM_KIND_FIELDS = { weight: ['kg', 'reps'], time: ['sec'], distance: ['km', 'sec'] };
+// Rebuild an exercise's sets — for another kind, or a new hint — keeping
+// each set's type and every number in it. What the new kind has no field for
+// waits on the row (data-stash, never sent) and comes back with its kind, so
+// a click on the column header to try "time" costs nothing. A stored number
+// the form never showed (data-keep) still goes with the set; one the new
+// kind has a field for shows in it, and the field has the last word.
+function gymRebuildSets(ex, kind, hint) {
+  const rows = [...ex.querySelectorAll('.gf-set')];
+  const was = GYM_KIND_FIELDS[ex.dataset.kind] || GYM_KIND_FIELDS.weight;
+  const vals = rows.map((r) => {
+    const raw = gymRowRaw(r);
+    const keep = r.dataset.keep ? JSON.parse(r.dataset.keep) : {};
+    const stash = r.dataset.stash ? JSON.parse(r.dataset.stash) : {};
+    was.forEach((k) => { if (raw[k].v) stash[k] = raw[k].v; else delete stash[k]; });
+    const v = { type: r.querySelector('.gf-type').dataset.type, kg: '', reps: '', km: '', sec: '', keep, stash };
+    GYM_KIND_FIELDS[kind].forEach((k) => {
+      if (stash[k] != null) v[k] = stash[k];
+      else if (typeof keep[k] === 'number') v[k] = k === 'sec' ? gymClock(keep[k]) : gymFmt(keep[k]);
+      delete stash[k];
+    });
+    return v;
+  });
+  ex.dataset.kind = kind;
+  ex.querySelector('.gf-sets').innerHTML = gymColsHtml(kind) + (vals.length ? vals : [{ type: 'normal' }]).map((v) => gymSetHtml(kind, v, hint)).join('');
+  gymRenumber(ex);
+}
+// The exercise name changed. A name done before brings how it is measured
+// and last time's top set as the hint — while its sets are still empty, so
+// nothing typed is ever replaced. When the name settles (Enter, or leaving
+// the field) it is read as Claude's log_workout reads one: see gymSettleName.
+function gymNameChanged(ex, settle) {
+  const inp = ex.querySelector('.gf-name');
+  if (settle) gymSettleName(ex); else gymNameNote(ex, '');
+  const known = gymFormPast && gymFormPast.ex.get(gymKey(inp.value));
+  if (![...ex.querySelectorAll('.gf-set')].every(gymRowEmpty)) return;
+  const kind = known ? gymKindOf(known.sets) : ex.dataset.kind;
+  const hint = known ? gymHintOf(gymTopSet(known.sets), kind) : null;
+  const sig = kind + '|' + JSON.stringify(hint);
+  if (ex.dataset.sig === sig) return;                 // as it is already: leave the fields alone
+  ex.dataset.sig = sig;
+  gymRebuildSets(ex, kind, hint);
+}
+// A settled name, the way it has always been written; and one that plainly
+// means a lift done before ("lat pulldown") becomes that lift, with a way to
+// keep it as typed. One that could be either, or none, stays as typed, with
+// a quiet word under it — a lift split in two is then a choice, not an
+// accident. Put back as typed after a match, it stays put.
+function gymSettleName(ex) {
+  const inp = ex.querySelector('.gf-name'), d = ex.dataset;
+  const given = inp.value.trim().replace(/\s+/g, ' ');
+  const list = gymFormPast ? [...gymFormPast.ex.values()] : [];
+  const forget = () => { delete d.asTyped; delete d.swapTo; };
+  if (!given || !list.length) { forget(); return gymNameNote(ex, ''); }
+  if (d.asTyped && gymKey(given) === gymKey(d.asTyped)) return gymNameNote(ex, 'New exercise · did you mean ' + gymSugHtml([d.swapTo]) + '?');
+  const r = gymResolve(list, given);
+  if (r.how === 'match') { d.asTyped = given; d.swapTo = r.title; }
+  else if (!(r.how === 'exact' && d.swapTo && gymKey(r.title) === gymKey(d.swapTo))) forget();
+  if (r.how === 'match' || r.how === 'exact') {
+    if (inp.value !== r.title) inp.value = r.title;
+    return gymNameNote(ex, d.asTyped ? 'Matched from “' + escapeHtml(d.asTyped) + '” · <button type="button" class="gf-keep">Keep as typed</button>' : '');
+  }
+  gymNameNote(ex, 'New exercise' + (r.alternatives.length ? ' · did you mean ' + gymSugHtml(r.alternatives) + '?' : ''));
+}
+function gymSugHtml(titles) {
+  const b = titles.filter(Boolean).map((t) => '<button type="button" class="gf-sug" data-name="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>');
+  return b.length > 1 ? b.slice(0, -1).join(', ') + ' or ' + b[b.length - 1] : b.join('');
+}
+function gymNameNote(ex, html) {
+  const n = ex.querySelector('.gf-note');
+  if (!n || n.innerHTML === html) return;
+  n.innerHTML = html;
+  n.hidden = !html;
+}
+// "+ Set": a copy of the set before it (its numbers, or its hints when it
+// has none), ready to be typed over. From Enter (asHint) its numbers come
+// as hints only: a set is saved because it was typed, never because Enter
+// went through it.
+function gymAddSet(ex, after, asHint) {
+  const rows = [...ex.querySelectorAll('.gf-set')];
+  const src = after || rows[rows.length - 1];
+  const kind = ex.dataset.kind;
+  let v = { type: 'normal' }, hint = null;
+  if (src) {
+    const raw = gymRowRaw(src);
+    hint = { kg: raw.kg.ph, reps: raw.reps.ph, km: raw.km.ph, sec: raw.sec.ph === 'm:ss' ? '' : raw.sec.ph };
+    if (asHint) Object.keys(hint).forEach((k) => { if (raw[k].v) hint[k] = raw[k].v; });
+    else v = { type: 'normal', kg: raw.kg.v, reps: raw.reps.v, km: raw.km.v, sec: raw.sec.v };
+  }
+  if (rows.length >= 50) { gymFormErr('That’s 50 sets — the most one exercise can have.'); return null; }
+  const tmp = document.createElement('div');
+  tmp.innerHTML = gymSetHtml(kind, v, hint);
+  const row = tmp.firstChild;
+  if (src) src.after(row); else ex.querySelector('.gf-sets').appendChild(row);
+  gymRenumber(ex);
+  const f = row.querySelector('input');
+  f.focus(); f.select();
+  return row;
+}
+function gymAddExercise(e, focus) {
+  const box = $('#gwfExs');
+  if (box.querySelectorAll('.gf-ex').length >= 40) { gymFormErr('That’s 40 exercises — the most one workout can have.'); return null; }
+  box.insertAdjacentHTML('beforeend', gymExHtml(e, e && e.sets ? gymKindOf(e.sets) : 'weight'));
+  const ex = box.lastElementChild;
+  gymRenumber(ex);
+  if (focus) ex.querySelector('.gf-name').focus();
+  return ex;
+}
+// "Fill from last <title>": the exercises and sets of the last workout with
+// this title, to type today's numbers over.
+function gymFillCheck() {
+  const b = $('#gwfFill');
+  const w = gymFormPast && gymFormPast.byTitle.get(gymKey($('#gwfTitle').value));
+  b._w = w && (w.exercises || []).length ? w : null;
+  b.hidden = !b._w;
+  if (b._w) b.innerHTML = '<span>Fill from last ' + escapeHtml(String(w.title).trim()) + ' (' + escapeHtml(gymDateLabel(gymDayOf(w))) + ')</span>';
+}
+function gymFillFrom(w) {
+  const box = $('#gwfExs');
+  const typed = [...box.querySelectorAll('.gf-ex')].some((ex) => ex.querySelector('.gf-name').value.trim() || ![...ex.querySelectorAll('.gf-set')].every(gymRowEmpty));
+  if (typed && !confirm('Replace the exercises here with the ones from ' + (String(w.title).trim() || 'that workout') + '?')) return;
+  box.innerHTML = '';
+  (w.exercises || []).slice(0, 40).forEach((e) => gymAddExercise({ title: e.title, sets: (e.sets || []).filter(Boolean).slice(0, 50)
+    .map((s) => ({ type: s.type, kg: s.kg, reps: s.reps, km: s.km, sec: s.sec })) }));
+  if (!box.children.length) gymAddExercise(null);
+  gymFormErr('');
+  const f = box.querySelector('.gf-set input');
+  if (f) { f.focus(); f.select(); }
+}
+
+// ---- reading it back
+function gymFormErr(msg, el) {
+  const e = $('#gwfErr'); if (!e) return;
+  e.textContent = msg || '';
+  e.closest('.gf-foot').classList.toggle('has-err', !!msg);
+  $('#gymSheet').querySelectorAll('[aria-invalid]').forEach((n) => n.removeAttribute('aria-invalid'));
+  if (el) {
+    el.setAttribute('aria-invalid', 'true');
+    el.focus();
+    if (el.select) el.select();
+  }
+}
+// → { body } to send, or { error, el } to show. The same limits as the
+// server, in words: it checks again either way.
+function gymReadForm() {
+  const bad = (el, error) => ({ error, el });
+  const title = $('#gwfTitle').value.trim();
+  if (title.length > 120) return bad($('#gwfTitle'), 'That title is long — keep it under 120 characters.');
+  const date = $('#gwfDate').value, time = $('#gwfTime').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(gymNoon(date))) return bad($('#gwfDate'), 'Pick the day of the workout.');
+  if (!/^\d{2}:\d{2}$/.test(time)) return bad($('#gwfTime'), 'Pick the time it started.');
+  const dur = gymNumIn($('#gwfDur').value);
+  if (dur == null || !Number.isInteger(dur) || dur < 1 || dur > 1440) return bad($('#gwfDur'), 'How long it took, in whole minutes (1 to 1440).');
+  const exercises = [];
+  for (const ex of $('#gwfExs').querySelectorAll('.gf-ex')) {
+    const nameEl = ex.querySelector('.gf-name');
+    const name = nameEl.value.trim();
+    const sets = [];
+    let n = 0;
+    for (const row of ex.querySelectorAll('.gf-set')) {
+      const type = row.querySelector('.gf-type').dataset.type;
+      if (type !== 'warmup') n++;
+      if (gymRowEmpty(row)) continue;
+      const which = (type === 'warmup' ? 'the warm-up' : 'set ' + n) + (name ? ' of ' + name : '');
+      const s = Object.assign({ type }, row.dataset.keep ? JSON.parse(row.dataset.keep) : {});
+      const kgEl = row.querySelector('.gf-kg'), repsEl = row.querySelector('.gf-reps'), kmEl = row.querySelector('.gf-km'), secEl = row.querySelector('.gf-sec');
+      if (kgEl) {
+        const v = gymNumIn(kgEl.value);
+        if (Number.isNaN(v) || v > 1000) return bad(kgEl, 'The kilos for ' + which + ' should be a number from 0 to 1000, like 27.5.');
+        if (v != null) s.kg = v; else delete s.kg;
+      }
+      if (repsEl) {
+        const v = gymNumIn(repsEl.value);
+        if (Number.isNaN(v) || (v != null && (!Number.isInteger(v) || v > 1000))) return bad(repsEl, 'The reps for ' + which + ' should be a whole number, like 10.');
+        if (v != null) s.reps = v; else delete s.reps;
+      }
+      if (kmEl) {
+        const v = gymNumIn(kmEl.value);
+        if (Number.isNaN(v) || v > 1000) return bad(kmEl, 'The distance for ' + which + ' should be kilometres, like 5.2.');
+        if (v != null) s.km = v; else delete s.km;
+      }
+      if (secEl) {
+        const v = gymClockIn(secEl.value);
+        if (Number.isNaN(v) || v > 86400) return bad(secEl, 'The time for ' + which + ' should look like 1:30 (minutes:seconds).');
+        if (v != null) s.sec = v; else delete s.sec;
+      }
+      sets.push(s);
+    }
+    if (!name && !sets.length) continue;                     // an empty one, left over
+    if (!name) return bad(nameEl, 'Give this exercise a name.');
+    if (name.length > 120) return bad(nameEl, 'That exercise name is long — keep it under 120 characters.');
+    if (!sets.length) return bad(ex.querySelector('.gf-set input') || nameEl, 'Add a set to ' + name + '.');
+    if (sets.length > 50) return bad(nameEl, name + ' has more than 50 sets.');
+    const e = { title: name, sets };
+    if (ex.dataset.notes) e.notes = ex.dataset.notes;
+    exercises.push(e);
+  }
+  if (!exercises.length) {
+    const first = $('#gwfExs .gf-name');
+    return bad(first || $('#gwfAddEx'), 'Add an exercise and at least one set.');
+  }
+  if (exercises.length > 40) return bad(null, 'That’s more than 40 exercises — split it into two workouts.');
+  const body = { title: title || 'Workout', start: date + 'T' + time, durationMin: dur, exercises };
+  const notes = $('#gwfNotes').value.trim();
+  body.description = notes;
+  return { body };
+}
+// Everything the form holds, to tell whether closing would lose any of it.
+function gymFormState() {
+  const sh = $('#gymSheet');
+  return JSON.stringify([...sh.querySelectorAll('input, textarea')].map((i) => i.value)
+    .concat([...sh.querySelectorAll('.gf-type, .gf-ex')].map((n) => n.dataset.type || n.dataset.kind)));
+}
+
+// ---- open, close, save
+async function gymOpenForm(w) {
+  if (!pageOn('gym') || !$('#gymSheet').classList.contains('hidden')) return;
+  gymFormBack = document.activeElement;
+  if (activePage !== 'gym') await openPage('gym');
+  if (activePage !== 'gym') return;
+  await gymLoad();
+  gymFormFor = w && gymIsManual(w) ? w : null;
+  gymFormPast = gymPast(gymFormFor && gymFormFor.id);
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  $('#gwfBody').innerHTML = '<div class="gf-head"><h3 class="ee-h" id="gwfH">' + (gymFormFor ? 'Edit workout' : 'Add workout') + '</h3></div>'
+    + '<div class="gf-scroll">'
+    + '<label class="gf-l gf-l1" for="gwfTitle">Title</label>'
+    + '<input class="gf-in gf-title" id="gwfTitle" list="gwfTitles" maxlength="120" autocomplete="off" spellcheck="false" placeholder="e.g. chest tri" />'
+    + '<datalist id="gwfTitles">' + gymFormPast.titles.map((t) => '<option value="' + escapeHtml(t) + '"></option>').join('') + '</datalist>'
+    + '<button type="button" class="gf-fill" id="gwfFill" hidden></button>'
+    + '<div class="gf-when">'
+    + '<div><label class="gf-l" for="gwfDate">Date</label><input class="gf-in" type="date" id="gwfDate" /></div>'
+    + '<div><label class="gf-l" for="gwfTime">Start</label><input class="gf-in" type="time" id="gwfTime" /></div>'
+    + '<div><label class="gf-l" for="gwfDur">Duration</label><span class="gf-unit"><input class="gf-in" id="gwfDur" inputmode="numeric" autocomplete="off" /><i aria-hidden="true">min</i></span></div>'
+    + '</div>'
+    + '<div class="gf-l" id="gwfExL">Exercises</div>'
+    + '<div class="gf-exs" id="gwfExs" role="group" aria-labelledby="gwfExL"></div>'
+    + '<datalist id="gwfExNames">' + [...gymFormPast.ex.values()].map((x) => '<option value="' + escapeHtml(x.title) + '"></option>').join('') + '</datalist>'
+    + '<button type="button" class="gf-add" id="gwfAddEx">' + gymIco('i-plus') + 'Exercise</button>'
+    + '<label class="gf-l" for="gwfNotes">Notes</label>'
+    + '<textarea class="gf-in" id="gwfNotes" rows="2" placeholder="Optional"></textarea>'
+    + '</div>'
+    // What is wrong goes by the buttons, in view however far down it is.
+    + '<div class="gf-foot"><span class="gf-hint">' + (mac ? '⌘↵' : 'Ctrl+Enter') + ' saves</span><span class="gf-err" id="gwfErr" role="alert"></span>'
+    + '<button type="button" class="btn-ghost" id="gwfCancel">Cancel</button>'
+    + '<button type="button" class="btn-primary" id="gwfSave">Save workout</button></div>';
+  const p2 = (n) => String(n).padStart(2, '0');
+  if (gymFormFor) {
+    const f = gymFormFor;
+    $('#gwfTitle').value = f.title || '';
+    $('#gwfDate').value = f.start.slice(0, 10);
+    $('#gwfTime').value = f.start.slice(11, 16);
+    $('#gwfDur').value = String(gymMinutes(f) || 60);
+    $('#gwfNotes').value = f.description || '';
+    (f.exercises || []).forEach((e) => gymAddExercise(e));
+    if (!(f.exercises || []).length) gymAddExercise(null);
+  } else {
+    // Started an hour ago, to the nearest five minutes: the usual case is
+    // typing it in just after.
+    const t = new Date(Date.now() - 60 * 60000);
+    t.setMinutes(Math.round(t.getMinutes() / 5) * 5, 0, 0);
+    $('#gwfDate').value = iso(t);
+    $('#gwfTime').value = p2(t.getHours()) + ':' + p2(t.getMinutes());
+    $('#gwfDur').value = '60';
+    gymAddExercise(null);
+  }
+  // Not a day still to come: one slip of the year would skew the averages.
+  $('#gwfDate').max = iso(new Date());
+  gymFillCheck();
+  gymFormErr('');
+  const sc = $('#gwfBody .gf-scroll'), head = $('#gwfBody .gf-head');
+  sc.onscroll = () => head.classList.toggle('lined', sc.scrollTop > 0);
+  $('#gymSheet').classList.remove('hidden');
+  gymFormWas = gymFormState();
+  document.addEventListener('keydown', gymFormKeys, true);
+  setTimeout(() => { const t = $('#gwfTitle'); if (t) t.focus(); }, 30);
+}
+function gymFormClose(force) {
+  const sh = $('#gymSheet');
+  if (sh.classList.contains('hidden')) return true;
+  if (!force && !gymSaving && gymFormState() !== gymFormWas
+    && !confirm(gymFormFor ? 'Discard your changes to this workout?' : 'Discard this workout? It hasn’t been saved.')) return false;
+  if (gymSaving && !force) return false;
+  sh.classList.add('hidden');
+  document.removeEventListener('keydown', gymFormKeys, true);
+  $('#gwfBody').innerHTML = '';
+  gymFormFor = null; gymFormPast = null;
+  const back = gymFormBack; gymFormBack = null;
+  if (back && back !== document.body && document.contains(back) && back.focus) back.focus();
+  return true;
+}
+// Esc, ⌘↵ and the Tab ring, ahead of everything else while it is open:
+// further up, Escape would close the whole page.
+function gymFormKeys(e) {
+  const sh = $('#gymSheet');
+  if (sh.classList.contains('hidden')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gymFormClose(); return; }
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); gymSaveForm(); return; }
+  if (e.key === 'Tab') {
+    const f = [...sh.querySelectorAll('button, input, textarea, select')]
+      .filter((n) => !n.disabled && n.tabIndex >= 0 && n.getClientRects().length);
+    if (!f.length) return;
+    const a = document.activeElement, first = f[0], last = f[f.length - 1];
+    if (!sh.contains(a) || (e.shiftKey && a === first) || (!e.shiftKey && a === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
+}
+// The stored workout as the server takes it back (Undo after a delete).
+function gymBodyOf(w) {
+  const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
+  return clean({
+    id: w.id, title: w.title, start: w.start, end: w.end, description: w.description,
+    exercises: (w.exercises || []).map((e) => clean({ title: e.title, notes: e.notes,
+      sets: (e.sets || []).map((s) => clean({ type: s.type, kg: s.kg, reps: s.reps, km: s.km, sec: s.sec, rpe: s.rpe })) })),
+  });
+}
+// Our own write: take its revision as known (else the poll would call it
+// news from elsewhere), read gym.json again and repaint — the saved workout
+// open and in view.
+async function gymAfterWrite(j, focus) {
+  if (j && j.rev != null && knownRev.stores) knownRev.stores.gym = j.rev;
+  else await gymRebaseRev();
+  gymLifts = null;
+  if (gymLift) { gymLift = null; gymLiftFrom = null; }
+  await gymLoad(0);
+  if (focus && gymData.workouts.some((x) => x.id === focus.id)) {
+    gymView = 'workouts';
+    gymOpen.add(focus.id); gymFocusId = focus.id;
+    const back = Math.round((gymNoon(gymMonday(iso(new Date()))) - gymNoon(gymMonday(focus.start.slice(0, 10)))) / (7 * 86400000)) + 1;
+    gymWeeks = Math.max(gymWeeks, back);
+  }
+  if (activePage === 'gym') gymPaint();
+  gymPaintToday();
+}
+async function gymSend(method, url, body) {
+  let r;
+  try {
+    r = await fetch(url, Object.assign({ method }, body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}));
+  } catch { return { error: 'Couldn’t reach Task Notes just now. Try again in a moment.' }; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: (j && j.error) || 'That didn’t work (error ' + r.status + ').', status: r.status };
+  return j || {};
+}
+async function gymSaveForm() {
+  if (gymSaving || $('#gymSheet').classList.contains('hidden')) return;
+  const f = gymReadForm();
+  if (f.error) return gymFormErr(f.error, f.el);
+  gymFormErr('');
+  const editing = gymFormFor;
+  const btn = $('#gwfSave');
+  gymSaving = true;
+  btn.disabled = true; btn.textContent = 'Saving…';
+  const j = await gymSend(editing ? 'PUT' : 'POST', '/api/gym/workout' + (editing ? '/' + encodeURIComponent(editing.id) : ''), f.body);
+  if (j.error) {
+    gymSaving = false;
+    if ($('#gwfSave')) { btn.disabled = false; btn.textContent = 'Save workout'; }
+    return gymFormErr(j.error);
+  }
+  const w = j.workout || { id: editing && editing.id, title: f.body.title, start: f.body.start };
+  gymFormClose(true);
+  try { await gymAfterWrite(j, w.id ? w : null); } finally { gymSaving = false; }
+  gymToast('Saved ' + (w.title || f.body.title));
+}
+async function gymDeleteWorkout(w) {
+  if (gymSaving || !gymIsManual(w)) return;
+  const copy = JSON.parse(JSON.stringify(w));
+  gymSaving = true;
+  const j = await gymSend('DELETE', '/api/gym/workout/' + encodeURIComponent(w.id));
+  if (j.error) { gymSaving = false; gymToast(j.error, 4200); return; }
+  gymOpen.delete(w.id);
+  try { await gymAfterWrite(j, null); } finally { gymSaving = false; }
+  const was = j.removed && Array.isArray(j.removed.exercises) ? j.removed : copy;
+  offerUndo('Deleted ' + (w.title || 'workout'), () => gymRestore(was));
+}
+// Undo: the same workout back, under the same id.
+async function gymRestore(w) {
+  if (gymSaving) return;
+  gymSaving = true;
+  const j = await gymSend('POST', '/api/gym/workout', gymBodyOf(w));
+  if (j.error) { gymSaving = false; gymToast('Couldn’t put it back: ' + j.error, 4800); return; }
+  try { await gymAfterWrite(j, j.workout || w); } finally { gymSaving = false; }
+  flash('Put back');
+}
+
+$('#gymAddBtn').onclick = () => gymOpenForm();
+$('#gwfClose').onclick = () => gymFormClose();
+$('#gymSheet').onclick = (e) => { if (e.target.id === 'gymSheet') gymFormClose(); };
+// Nothing typed in the sheet reaches the app's own keys (n, /, ←, →…).
+$('#gymSheet').addEventListener('keydown', (e) => e.stopPropagation());
+$('#gwfBody').addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  const ex = t.closest('.gf-ex');
+  if (t.id === 'gwfSave') return gymSaveForm();
+  if (t.id === 'gwfCancel') return gymFormClose();
+  if (t.id === 'gwfAddEx') return gymAddExercise(null, true);
+  if (t.id === 'gwfFill') return t._w && gymFillFrom(t._w);
+  if (t.classList.contains('gf-type')) {
+    t.dataset.type = GYM_TYPES[(GYM_TYPES.indexOf(t.dataset.type) + 1) % GYM_TYPES.length];
+    return gymRenumber(ex);
+  }
+  if (t.classList.contains('gf-kind')) {
+    const k = GYM_KINDS[(GYM_KINDS.indexOf(ex.dataset.kind) + 1) % GYM_KINDS.length];
+    const known = gymFormPast && gymFormPast.ex.get(gymKey(ex.querySelector('.gf-name').value));
+    const had = document.activeElement === t;
+    gymErrGoneWith(ex);
+    gymRebuildSets(ex, k, known && gymKindOf(known.sets) === k ? gymHintOf(gymTopSet(known.sets), k) : null);
+    if (had) ex.querySelector('.gf-kind').focus();     // the header is drawn again: stay on it to go round
+    return;
+  }
+  if (t.classList.contains('gf-sug') || t.classList.contains('gf-keep')) {
+    const inp = ex.querySelector('.gf-name');
+    if (t.classList.contains('gf-sug')) { inp.value = t.dataset.name; delete ex.dataset.asTyped; delete ex.dataset.swapTo; }
+    else inp.value = ex.dataset.asTyped || inp.value;
+    gymNameChanged(ex, true);
+    const f = ex.querySelector('.gf-set input');
+    (f || inp).focus();
+    return;
+  }
+  if (t.classList.contains('gf-add-set')) return gymAddSet(ex);
+  if (t.classList.contains('gf-rm')) {
+    const row = t.closest('.gf-set');
+    const next = row.nextElementSibling || row.previousElementSibling;
+    gymErrGoneWith(ex);
+    row.remove();
+    gymRenumber(ex);
+    const to = next && next.classList.contains('gf-set') ? next.querySelector('.gf-rm') : ex.querySelector('.gf-add-set');
+    if (to) to.focus();
+    return;
+  }
+  if (t.classList.contains('gf-rmx')) {
+    const next = ex.nextElementSibling || ex.previousElementSibling;
+    gymErrGoneWith(ex);
+    ex.remove();
+    (next ? next.querySelector('.gf-name') : $('#gwfAddEx')).focus();
+  }
+});
+// An exercise or a set of it taken out, or its sets redrawn: an error that
+// pointed in there (or at a set whose number has just moved), or at no field
+// at all, no longer says anything true. One about another exercise stays.
+function gymErrGoneWith(ex) {
+  const bad = $('#gymSheet').querySelector('[aria-invalid]');
+  if (!bad || ex.contains(bad)) gymFormErr('');
+}
+$('#gwfBody').addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.getAttribute('aria-invalid')) { t.removeAttribute('aria-invalid'); gymFormErr(''); }
+  if (t.id === 'gwfTitle') gymFillCheck();
+  else if (t.classList.contains('gf-name')) gymNameChanged(t.closest('.gf-ex'), false);
+});
+$('#gwfBody').addEventListener('change', (e) => {
+  if (e.target.classList.contains('gf-name')) gymNameChanged(e.target.closest('.gf-ex'), true);
+});
+// Enter walks forward: title → first exercise → its first set → reps → the
+// next set, or a new one when it was the last — with this one's numbers as
+// its hints, so a set not typed over is not saved. Enter through a last set
+// left empty: that exercise is done, on to the next (the empty set goes).
+$('#gwfBody').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.isComposing) return;
+  const t = e.target;
+  if (t.tagName !== 'INPUT') return;
+  e.preventDefault();
+  if (t.id === 'gwfTitle' || t.id === 'gwfDate' || t.id === 'gwfTime') {
+    const order = ['#gwfTitle', '#gwfDate', '#gwfTime', '#gwfDur'];
+    return $(order[order.indexOf('#' + t.id) + 1]).focus();
+  }
+  if (t.id === 'gwfDur') {
+    const n = $('#gwfExs .gf-name');
+    return (n || $('#gwfAddEx')).focus();
+  }
+  const ex = t.closest('.gf-ex');
+  if (!ex) return;
+  if (t.classList.contains('gf-name')) {
+    gymNameChanged(ex, true);
+    const f = ex.querySelector('.gf-set input');
+    if (f) { f.focus(); f.select(); } else gymAddSet(ex);
+    return;
+  }
+  const row = t.closest('.gf-set');
+  const ins = [...row.querySelectorAll('input')];
+  const i = ins.indexOf(t);
+  if (i < ins.length - 1) { ins[i + 1].focus(); ins[i + 1].select(); return; }
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains('gf-set')) { const f = next.querySelector('input'); f.focus(); f.select(); return; }
+  if (!gymRowEmpty(row)) return gymAddSet(ex, row, true);
+  const prev = row.previousElementSibling;
+  if (prev && prev.classList.contains('gf-set') && !row.dataset.keep && !row.dataset.stash) { row.remove(); gymRenumber(ex); }
+  const after = ex.nextElementSibling;
+  (after ? after.querySelector('.gf-name') : $('#gwfAddEx')).focus();
+});
 
 // =====================================================================
 // WIRING

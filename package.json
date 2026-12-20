@@ -22,6 +22,7 @@
       "main.js",
       "preload.js",
       "server.js",
+      "gym.js",
       "updater.js",
       "trust.js",
       "sync/**/*",

@@ -1234,6 +1234,240 @@ function handleNutrition(req, res, u) {
   return fail(404, 'no such nutrition endpoint: ' + M + ' ' + u.pathname);
 }
 
+// ---------------------------------------------------------------------------
+// GYM — workouts imported from a Hevy CSV export.
+//
+// Hevy has no API without Pro, so the file its phone app exports is the way
+// in. Everything about that file and the numbers lives in gym.js; this is only
+// the HTTP around it. gym.json is rewritten whole, atomically, on an import
+// and read on each request: a few hundred KB, a few milliseconds. A workout
+// goes only when asked: DELETE /api/gym/workout, or an import with replace.
+// Workouts typed in by hand (POST /api/gym/workout) live in the same file.
+// ---------------------------------------------------------------------------
+const Gym = require('./gym');
+const GYM_MAX_CSV = 20 * 1024 * 1024;
+const GYM_MAX_WORKOUT = 1024 * 1024;
+const GYM_NOT_MANUAL = 'Imported from Hevy — change it in Hevy and import again.';
+// Every workout as the page and Claude get it: one never typed in is Hevy's.
+const gymOut = (w) => (w.source ? w : Object.assign({}, w, { source: 'hevy' }));
+const GYM_UNREADABLE = 'The saved workouts could not be read (gym.json is damaged). Importing the Hevy export again restores them.';
+
+// Hevy titles are full of emoji. Sent as \u escapes the answer is plain ASCII
+// on the wire, so a reader that joins chunks as strings — the MCP server does
+// — can never cut a character in half.
+function sendGymJSON(res, code, obj) {
+  const s = JSON.stringify(obj).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  res.writeHead(code, { 'Content-Type': 'application/json' });
+  res.end(s);
+}
+
+// The body as bytes, decoded once at the end. readBody joins chunks as
+// strings, which mangles any emoji that straddles two of them — and a title is
+// half of a workout's id, so a mangled one would come back as a duplicate.
+function readBytes(req, limit, cb) {
+  const chunks = [];
+  let size = 0, over = false;
+  req.on('data', (c) => {
+    if (over) return;
+    size += c.length;
+    if (size > limit) { over = true; chunks.length = 0; return cb(new Error('too large')); }
+    chunks.push(c);
+  });
+  req.on('end', () => { if (!over) cb(null, Buffer.concat(chunks).toString('utf8')); });
+  req.on('error', (e) => { if (!over) { over = true; cb(e); } });
+}
+
+function handleGym(req, res, u) {
+  const route = u.pathname.slice('/api/gym'.length) || '/';
+  const M = req.method;
+  const fail = (code, msg, extra) => sendGymJSON(res, code, Object.assign({ error: msg }, extra || {}));
+  const q = (k) => { const v = u.searchParams.get(k); return v == null || v === '' ? null : v; };
+  const dayArg = (k) => {
+    const v = q(k);
+    if (v != null && !safeDate(v)) throw new Error(k + ' must be YYYY-MM-DD');
+    return v;
+  };
+  const TOO_BIG = 'That file is too big for a Hevy export (over 20 MB).';
+
+  try {
+    // POST { csv, name, replace? } — or the CSV itself, sent as text/csv
+    // (?replace=1). replace: the file is the whole export, so a workout it
+    // lacks (deleted in Hevy) goes too; otherwise nothing is removed.
+    if (route === '/import' && M === 'POST') {
+      const rawCsv = /^text\/(csv|plain)/i.test(String(req.headers['content-type'] || ''));
+      let replace = /^(1|true)$/i.test(q('replace') || '');
+      return readBytes(req, rawCsv ? GYM_MAX_CSV : Math.ceil(GYM_MAX_CSV * 1.4), (err, raw) => {
+        if (err) return fail(413, TOO_BIG);
+        let csv = raw;
+        if (!rawCsv) {
+          let b;
+          try { b = raw ? JSON.parse(raw) : {}; } catch { return fail(400, 'body is not JSON'); }
+          csv = b && typeof b === 'object' ? b.csv : null;
+          if (typeof csv !== 'string') return fail(400, 'Send the file\'s text as csv.');
+          if (csv.length > GYM_MAX_CSV) return fail(413, TOO_BIG);
+          if (b.replace === true) replace = true;
+        }
+        let parsed;
+        try { parsed = Gym.parseHevyCsv(csv); } catch (e) { return fail(400, String(e.message || e)); }
+        if (!parsed.workouts.length) {
+          const s = parsed.skipped[0];
+          return fail(400, parsed.rows
+            ? 'No workouts could be read from that file' + (s ? ' (line ' + s.line + ': ' + s.reason + ')' : '') + '.'
+            : 'That Hevy export has no workouts in it yet.', { skipped: parsed.skipped.length });
+        }
+        try {
+          const cur = Gym.readGym(DATA_DIR);
+          const m = Gym.mergeWorkouts(cur.workouts, parsed.workouts, { replace });
+          const dates = parsed.workouts.map((w) => w.start.slice(0, 10)).sort();
+          const out = {
+            ok: true, added: m.added, updated: m.updated, unchanged: m.unchanged, removed: m.removed,
+            total: m.workouts.length, skipped: parsed.skipped.length,
+            skippedRows: parsed.skipped.slice(0, 20), rows: parsed.rows,
+            from: dates[0], to: dates[dates.length - 1],
+            // Workouts added by hand left beside one this import brought in
+            // that looks like the same session — the page can offer to remove
+            // the typed-in copy. (One whose time overlaps is taken over.)
+            possibleDuplicates: m.possibleDuplicates,
+          };
+          // Nothing new, edited or gone: gym.json stays as it is. Rewriting it
+          // only to move importedAt would be a sync commit, and a reload in
+          // every other window, about nothing.
+          if (!m.added && !m.updated && !m.removed && !cur.corrupt) {
+            return sendGymJSON(res, 200, Object.assign(out, {
+              upToDate: true, importedAt: cur.importedAt, rev: fileRev(Gym.file(DATA_DIR)),
+            }));
+          }
+          const saved = Gym.writeGym(DATA_DIR, { importedAt: Date.now(), workouts: m.workouts });
+          return sendGymJSON(res, 200, Object.assign(out, {
+            total: saved.workouts.length, importedAt: saved.importedAt, rev: fileRev(Gym.file(DATA_DIR)),
+          }));
+        } catch (e) {
+          return fail(500, 'Could not save the workouts: ' + String(e.message || e));
+        }
+      });
+    }
+    // One workout typed in by hand — the Gym page's Add workout, or Claude's
+    // log_workout:
+    //   POST /api/gym/workout         a new one → 201 { workout, rev }. An id
+    //                                 (m_…) not already there is kept, so Undo
+    //                                 after a delete brings back the same one.
+    //   PUT /api/gym/workout/:id      changed → 200 { workout, rev }
+    //   DELETE /api/gym/workout/:id   gone → 200 { removed: workout, rev }
+    // Only one added by hand can be changed or removed this way: an imported
+    // workout is Hevy's, and the next import would only put it back.
+    const byHand = /^\/workout\/([^/]+)$/.exec(route);
+    if ((route === '/workout' && M === 'POST') || (byHand && (M === 'PUT' || M === 'DELETE'))) {
+      let id = null;
+      if (byHand) {
+        try { id = decodeURIComponent(byHand[1]); } catch { return fail(400, 'That workout id is not readable.'); }
+      }
+      // The one being changed or removed, once gym.json has been read — or the
+      // answer that says why not.
+      const target = (cur) => {
+        if (cur.corrupt) return { no: [409, GYM_UNREADABLE] };
+        const w = cur.workouts.find((x) => x.id === id);
+        if (!w) return { no: [404, 'No workout ' + id + '.'] };
+        if (!Gym.isManual(w)) return { no: [403, GYM_NOT_MANUAL] };
+        return { w };
+      };
+      const save = (cur, workouts) => Gym.writeGym(DATA_DIR, { importedAt: cur.importedAt, workouts });
+      if (M === 'DELETE') {
+        const cur = Gym.readGym(DATA_DIR);
+        const t = target(cur);
+        if (t.no) return fail(t.no[0], t.no[1]);
+        let saved;
+        try { saved = save(cur, cur.workouts.filter((x) => x !== t.w)); } catch (e) {
+          return fail(500, 'Could not save the workouts: ' + String(e.message || e));
+        }
+        return sendGymJSON(res, 200, { ok: true, removed: t.w, total: saved.workouts.length, rev: fileRev(Gym.file(DATA_DIR)) });
+      }
+      return readBytes(req, GYM_MAX_WORKOUT, (err, raw) => {
+        if (err) return fail(413, 'That workout is too big to save.');
+        let b;
+        try { b = raw ? JSON.parse(raw) : null; } catch { return fail(400, 'body is not JSON'); }
+        try {
+          const cur = Gym.readGym(DATA_DIR);
+          let keep;
+          if (M === 'PUT') {
+            const t = target(cur);
+            if (t.no) return fail(t.no[0], t.no[1]);
+            keep = t.w;
+          } else if (cur.corrupt) return fail(409, GYM_UNREADABLE);
+          let w;
+          try { w = Gym.manualWorkout(b); } catch (e) { return fail(400, String(e.message || e)); }
+          if (keep) {
+            w = Object.assign({ id: keep.id }, w);
+            const saved = save(cur, cur.workouts.map((x) => (x === keep ? w : x)));
+            return sendGymJSON(res, 200, { ok: true, workout: w, total: saved.workouts.length, rev: fileRev(Gym.file(DATA_DIR)) });
+          }
+          const have = new Set(cur.workouts.map((x) => x.id));
+          let newId = b.id == null || b.id === '' ? null : String(b.id);
+          if (newId != null) {
+            if (!Gym.MANUAL_ID.test(newId)) return fail(400, 'An id has to look like m_ and 12 hex digits — or leave it out.');
+            if (have.has(newId)) return fail(409, 'That workout is already there.');
+          } else {
+            do newId = Gym.newManualId(); while (have.has(newId));
+          }
+          w = Object.assign({ id: newId }, w);
+          const saved = save(cur, cur.workouts.concat([w]));
+          return sendGymJSON(res, 201, { ok: true, workout: w, total: saved.workouts.length, rev: fileRev(Gym.file(DATA_DIR)) });
+        } catch (e) {
+          return fail(500, 'Could not save the workout: ' + String(e.message || e));
+        }
+      });
+    }
+    // DELETE /api/gym/workout?id= — one workout out, say a stray copy. The
+    // Hevy file is the source, so importing it again brings back anything
+    // still there.
+    if (route === '/workout' && M === 'DELETE') {
+      const id = q('id');
+      if (!id) return fail(400, 'id is required');
+      const cur = Gym.readGym(DATA_DIR);
+      if (cur.corrupt) return fail(409, GYM_UNREADABLE);
+      const w = cur.workouts.find((x) => x.id === id);
+      if (!w) return fail(404, 'No workout ' + id + '.');
+      const saved = Gym.writeGym(DATA_DIR, { importedAt: cur.importedAt, workouts: cur.workouts.filter((x) => x !== w) });
+      return sendGymJSON(res, 200, {
+        ok: true, removed: Gym.summarizeWorkout(w), total: saved.workouts.length,
+        importedAt: saved.importedAt, rev: fileRev(Gym.file(DATA_DIR)),
+      });
+    }
+    if (M !== 'GET') return fail(404, 'no such gym endpoint: ' + M + ' ' + u.pathname);
+    const data = Gym.readGym(DATA_DIR);
+    const corrupt = data.corrupt ? { corrupt: true } : {};
+
+    // Every workout, newest first — or some of them, with from / to /
+    // exercise / limit (what Claude asks for).
+    if (route === '/') {
+      const out = { workouts: data.workouts, importedAt: data.importedAt, total: data.workouts.length };
+      const from = dayArg('from'), to = dayArg('to');
+      if (from || to || q('exercise') || q('limit')) {
+        const f = Gym.filterWorkouts(data.workouts, { from, to, exercise: q('exercise'), limit: q('limit') });
+        out.workouts = f.workouts;
+        out.matched = f.matched;
+        if (f.exercises) out.exercises = f.exercises;
+      }
+      out.workouts = out.workouts.map(gymOut);
+      return sendGymJSON(res, 200, Object.assign(out, corrupt));
+    }
+    if (route === '/exercises') return sendGymJSON(res, 200, Gym.exerciseList(data.workouts));
+    if (route === '/exercise') {
+      const name = q('name');
+      if (!name) return fail(400, 'name is required');
+      const h = Gym.exerciseHistory(data.workouts, name);
+      if (!h) return fail(404, data.corrupt ? GYM_UNREADABLE : data.workouts.length ? 'No exercise matches "' + name + '".' : 'No workouts imported yet.');
+      return sendGymJSON(res, 200, h);
+    }
+    if (route === '/summary') {
+      const s = Gym.summary(data.workouts, { weeks: q('weeks') || 4, today: dayArg('today') || isoDate(new Date()) });
+      return sendGymJSON(res, 200, Object.assign(s, { importedAt: data.importedAt }, corrupt));
+    }
+  } catch (e) {
+    return fail(400, String(e.message || e));
+  }
+  return fail(404, 'no such gym endpoint: ' + M + ' ' + u.pathname);
+}
+
 // This server is for this Mac alone, and "listening on localhost" is not
 // enough to make that true. A page on any website can send requests to
 // localhost from your browser: CORS stops it reading the answers, but not
@@ -1262,6 +1496,7 @@ const server = http.createServer((req, res) => {
   const u = new URL(req.url, `http://localhost:${PORT}`);
 
   if (u.pathname === '/api/nutrition' || u.pathname.startsWith('/api/nutrition/')) return handleNutrition(req, res, u);
+  if (u.pathname === '/api/gym' || u.pathname.startsWith('/api/gym/')) return handleGym(req, res, u);
 
   // API: /api/tasks?date=YYYY-MM-DD
   if (u.pathname === '/api/tasks') {
@@ -2284,6 +2519,9 @@ const server = http.createServer((req, res) => {
     const date = safeDate(u.searchParams.get('date'));
     const stores = {};
     Object.keys(COLLECTIONS).forEach((k) => { stores[k] = fileRev(collectionFile(k)); });
+    // Not a collection (no /api/store for it), but a store all the same: an
+    // import in another window, or one synced from the other Mac, shows up.
+    stores.gym = fileRev(Gym.file(DATA_DIR));
     return sendJSON(res, 200, {
       tasks: date ? fileRev(fileFor(date)) : 0,
       meta: date ? fileRev(metaFileFor(date)) : 0,

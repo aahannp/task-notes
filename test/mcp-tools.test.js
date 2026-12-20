@@ -69,7 +69,8 @@ test('tools for removed pages are not offered; the ones still in the app are', a
   for (const kept of ['list_tasks', 'add_task', 'update_task', 'link_tasks', 'list_ideas', 'add_idea',
     'list_learning', 'learning_to_task', 'list_inbox', 'capture', 'process_inbox_item', 'list_backlog',
     'list_documents', 'read_document', 'write_document', 'update_document', 'day_summary', 'set_day',
-    'get_settings', 'update_settings', 'recent_activity', 'list_events', 'play_music']) {
+    'get_settings', 'update_settings', 'recent_activity', 'list_events', 'play_music',
+    'gym_summary', 'list_workouts', 'exercise_progress', 'log_workout']) {
     assert.ok(names.includes(kept), kept + ' is still offered');
   }
 });

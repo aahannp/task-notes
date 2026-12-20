@@ -49,6 +49,7 @@ const IGNORED = [
   '.sync-ack',           // which conflict you have already dealt with, here
   '*.tmp',               // writeAtomic's scratch files
   '.DS_Store',
+  '*.bad-*',             // an unreadable file set aside (gym.json.bad-<ts>): this Mac's own
 ];
 
 function git(args, opts) {
