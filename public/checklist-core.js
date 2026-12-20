@@ -1,0 +1,150 @@
+// Checklist — which item belongs on which day, and nothing else.
+//
+// One file, loaded twice: the page loads it as a plain script, and the MCP
+// requires it to answer "did I do skin care this week?" The two have to agree
+// on what was due, and the only way to promise that is one copy of the rules.
+//
+// The distinction that matters is per ITEM: "clear the email clutter before
+// bed" is the same thing every day, "reply to Priya" is done once. Completion
+// is recorded per DAY ({ 'YYYY-MM-DD': timestamp }), which is what makes a
+// repeating item possible: ticking it on Tuesday says nothing about Wednesday.
+//
+// It never asks what day it is. Callers pass the day in, so "today" means
+// what it means on the board and every rule here can be tested on any date.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Checklist = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const MODES = { daily: 'Every day', weekdays: 'Working days', weekends: 'Days off', custom: 'Custom' };
+  const DAY_NAMES = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const DAY_FULL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+    + '-' + String(d.getDate()).padStart(2, '0');
+  const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s));
+  const dayOf = (ts) => iso(new Date(ts));
+  // Noon, so a daylight-saving shift can never push the result into another day.
+  function shiftDay(day, n) {
+    const d = new Date(day + 'T12:00:00');
+    d.setDate(d.getDate() + n);
+    return iso(d);
+  }
+
+  function normRepeat(r) {
+    return {
+      mode: MODES[r.mode] ? r.mode : 'daily',
+      days: Array.isArray(r.days) ? r.days.filter((d) => d >= 0 && d <= 6) : [1, 2, 3, 4, 5],
+    };
+  }
+
+  function norm(c) {
+    c = c || {};
+    return {
+      id: c.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+      text: String(c.text || ''),
+      repeat: c.repeat ? normRepeat(c.repeat) : null,
+      // Schedules this item had before, each in force for the days before its
+      // `until`. Oldest first, so the first one that covers a day is the one.
+      pastRepeats: (Array.isArray(c.pastRepeats) ? c.pastRepeats : [])
+        .filter((p) => p && typeof p === 'object' && isDay(p.until))
+        .map((p) => Object.assign(normRepeat(p), { until: p.until }))
+        .sort((a, b) => (a.until < b.until ? -1 : a.until > b.until ? 1 : 0)),
+      createdAt: c.createdAt || Date.now(),
+      done: (c.done && typeof c.done === 'object' && !Array.isArray(c.done)) ? c.done : {},
+    };
+  }
+
+  const isDone = (item, day) => !!(item.done && item.done[day]);
+
+  function scheduleOn(item, day) {
+    const past = (item.pastRepeats || []).find((p) => day < p.until);
+    return past || item.repeat;
+  }
+
+  // Was this a day the item was meant to be done? Days outside its schedule are
+  // its skip days, and nothing is due before the item existed — otherwise
+  // adding a daily ritual would fill every past day with something you never
+  // failed to do.
+  function isDue(item, day) {
+    if (dayOf(item.createdAt) > day) return false;
+    const r = scheduleOn(item, day);
+    if (!r) return false;
+    const dow = new Date(day + 'T12:00:00').getDay();
+    if (r.mode === 'daily') return true;
+    if (r.mode === 'weekdays') return dow >= 1 && dow <= 5;
+    if (r.mode === 'weekends') return dow === 0 || dow === 6;
+    return (r.days || []).includes(dow);
+  }
+
+  // Does this item show on the given day's list?
+  function onDay(item, day) {
+    if (dayOf(item.createdAt) > day) return false;
+    if (!item.repeat) {
+      // A one-off stays put until it is cleared, then shows struck through for
+      // the rest of that day and is gone tomorrow.
+      const days = Object.keys(item.done || {});
+      return days.length === 0 || days.includes(day);
+    }
+    return isDone(item, day) || isDue(item, day);   // always show what you did
+  }
+
+  function repeatLabel(item) {
+    const r = item.repeat;
+    if (!r) return '';
+    if (r.mode !== 'custom') return MODES[r.mode];
+    const d = (r.days || []).slice().sort();
+    if (!d.length) return 'Never';
+    return d.map((n) => DAY_FULL[n]).join(' · ');
+  }
+
+  // A new schedule applies from `today` on. The old one is kept for the days
+  // before, so widening Gym from Mon/Wed/Fri to every day does not turn last
+  // week's Tuesday into a miss. Changed twice in a day, the schedule in force
+  // before today is already on record; an item made today has no past at all.
+  function setRepeat(item, repeat, today) {
+    const recorded = (item.pastRepeats || []).some((p) => p.until === today);
+    if (item.repeat && dayOf(item.createdAt) < today && !recorded) {
+      item.pastRepeats = (item.pastRepeats || []).concat(Object.assign({}, item.repeat, { until: today }));
+    }
+    item.repeat = normRepeat(repeat);
+    return item;
+  }
+
+  // The last n days up to endDay, oldest first. `open` is endDay when it is
+  // due and not ticked yet: the day is not over, so it is not a miss.
+  function history(item, endDay, n) {
+    const start = dayOf(item.createdAt);
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const day = shiftDay(endDay, -i);
+      let state;
+      if (day < start) state = 'off';
+      else if (isDone(item, day)) state = 'done';
+      else if (!isDue(item, day)) state = 'off';
+      else state = day === endDay ? 'open' : 'missed';
+      out.push({ day, state });
+    }
+    return out;
+  }
+
+  // Due days ticked in a row, counting back from today. Today not ticked yet
+  // does not break it; skip days are passed over; it stops where the item began.
+  // ponytail: walks back one day at a time to creation, fine for years of data.
+  function streak(item, today) {
+    const start = dayOf(item.createdAt);
+    let n = 0;
+    let day = isDone(item, today) ? today : shiftDay(today, -1);
+    for (; day >= start; day = shiftDay(day, -1)) {
+      if (isDone(item, day)) n++;
+      else if (isDue(item, day)) break;
+    }
+    return n;
+  }
+
+  return {
+    MODES, DAY_NAMES, DAY_FULL,
+    dayOf, shiftDay, norm, isDone, scheduleOn, isDue, onDay, repeatLabel, setRepeat, history, streak,
+  };
+});
