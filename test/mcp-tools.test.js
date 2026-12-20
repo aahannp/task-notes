@@ -247,3 +247,16 @@ test('history shows each routine with its streak, and leaves one-offs out', asyn
   assert.doesNotMatch(h.text, /Reply to Priya/);
   assert.ok((await call('checklist_history', { days: 0 })).error, 'days below 1 is refused');
 });
+
+test('days given without a repeat mean just those days', async () => {
+  const r = await call('add_checklist_item', { text: 'Swim', days: ['Tue', 'Thu'] });
+  assert.ok(!r.error, r.text);
+  assert.match(r.text, /Swim — ↻ Tue · Thu/);
+});
+
+test('a date that does not exist is refused', async () => {
+  const id = idOf((await call('add_checklist_item', { text: 'Stretch' })).text);
+  const r = await call('tick_checklist_item', { id, date: '2026-02-30' });
+  assert.ok(r.error);
+  assert.match(r.text, /2026-02-30 is not a real day/);
+});

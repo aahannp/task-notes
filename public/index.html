@@ -6791,13 +6791,14 @@ async function pollExternalChanges() {
   // something in the inbox, and returning after the first left the second
   // sitting on disk unseen until something else happened to change.
   const tasksMoved = knownRev.tasks && r.tasks && r.tasks !== knownRev.tasks;
-  // gym.json is compared against 0 rather than guarded on it, like the food
-  // log below: the first import, synced from the other Mac, is what creates
-  // the file. An import from this window is left to say so itself.
+  // Every store is compared against 0 rather than guarded on it, like the
+  // food log below: the first write from Claude or the other Mac is what
+  // creates the file, and guarded, that write was never seen. An import of
+  // gym.json from this window is left to say so itself.
   const storesMoved = Object.keys(r.stores || {})
     .filter((k) => k === 'gym'
       ? !gymBusy && !gymSaving && (knownRev.stores.gym || 0) !== (r.stores.gym || 0)
-      : knownRev.stores[k] && r.stores[k] !== knownRev.stores[k]);
+      : (knownRev.stores[k] || 0) !== (r.stores[k] || 0));
   // The day's food log, when it is the page on screen — Claude logging lunch
   // should appear without a reload. Compared against 0 rather than guarded on
   // it, because the first thing logged on a day is what creates the file.
@@ -10557,7 +10558,6 @@ function normChecklist(c) { return Checklist.norm(c); }
 function ckIsDone(item, day) { return Checklist.isDone(item, day); }
 function ckOnDay(item, day) { return Checklist.onDay(item, day); }
 function ckRepeatLabel(item) { return Checklist.repeatLabel(item); }
-function saveChecklist() { saveStore('checklist', checklist); }
 
 function renderChecklist() {
   const wrap = $('#checklist');
@@ -10607,20 +10607,42 @@ function renderChecklist() {
   });
 }
 
+// Claude writes the checklist too, and the page does not look for that while
+// you type. So every change starts from what is on disk now and is written at
+// once, not after a pause; if the list cannot be read, nothing is written over
+// it. Queued, so two quick clicks never start from the same copy.
+// ponytail: a write landing between this read and write is still lost; on one
+// machine that window is milliseconds. A per-item server patch if it bites.
+let ckQueue = Promise.resolve();
+function ckMutate(fn) {
+  ckQueue = ckQueue.then(async () => {
+    let fresh;
+    try { fresh = (await (await fetch('/api/store?name=checklist')).json()).value; } catch {}
+    if (!Array.isArray(fresh)) { flash('Could not save the checklist'); return; }
+    checklist = fresh.map(normChecklist);
+    checklist = fn(checklist) || checklist;
+    try {
+      const r = await (await fetch('/api/store?name=checklist', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(checklist),
+      })).json();
+      if (r && r.rev) knownRev.stores.checklist = r.rev;
+    } catch { flash('Could not save the checklist'); }
+    renderChecklist();
+  });
+  return ckQueue;
+}
+
 function ckToggle(id) {
-  const c = checklist.find((x) => x.id === id);
-  if (!c) return;
   const day = iso(current);
-  if (!c.done) c.done = {};
-  if (c.done[day]) delete c.done[day];
-  else c.done[day] = Date.now();
-  saveChecklist();
-  renderChecklist();
+  ckMutate((list) => {
+    const c = list.find((x) => x.id === id);
+    if (!c) return;
+    if (c.done[day]) delete c.done[day];
+    else c.done[day] = Date.now();
+  });
 }
 function ckRemove(id) {
-  checklist = checklist.filter((x) => x.id !== id);
-  saveChecklist();
-  renderChecklist();
+  ckMutate((list) => list.filter((x) => x.id !== id));
 }
 // Edit in place: a checklist item is one line of text, so a modal for it would
 // be heavier than the thing being edited.
@@ -10637,8 +10659,8 @@ function ckEdit(id, el) {
   input.select();
   const commit = () => {
     const v = input.value.trim();
-    if (v && v !== c.text) { c.text = v; saveChecklist(); }
-    renderChecklist();
+    if (v && v !== c.text) ckMutate((list) => { const x = list.find((i) => i.id === id); if (x) x.text = v; });
+    else renderChecklist();
   };
   input.onblur = commit;
   input.onkeydown = (e) => {
@@ -10658,14 +10680,13 @@ function ckAddItem() {
   const now = new Date();
   const at = new Date(current);
   at.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
-  checklist.push(normChecklist({
+  const item = normChecklist({
     text,
     repeat: ckDraft.repeat ? { mode: ckDraft.mode, days: ckDraft.days.slice() } : null,
     createdAt: iso(current) === iso(now) ? now.getTime() : at.getTime(),
-  }));
+  });
   box.value = '';
-  saveChecklist();
-  renderChecklist();
+  ckMutate((list) => { list.push(item); });
   box.focus();
 }
 
