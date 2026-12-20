@@ -70,7 +70,8 @@ test('tools for removed pages are not offered; the ones still in the app are', a
     'list_learning', 'learning_to_task', 'list_inbox', 'capture', 'process_inbox_item', 'list_backlog',
     'list_documents', 'read_document', 'write_document', 'update_document', 'day_summary', 'set_day',
     'get_settings', 'update_settings', 'recent_activity', 'list_events', 'play_music',
-    'gym_summary', 'list_workouts', 'exercise_progress', 'log_workout']) {
+    'gym_summary', 'list_workouts', 'exercise_progress', 'log_workout',
+    'list_checklist', 'add_checklist_item', 'update_checklist_item', 'tick_checklist_item', 'checklist_history']) {
     assert.ok(names.includes(kept), kept + ' is still offered');
   }
 });
@@ -173,4 +174,76 @@ test('a search through MCP shows where the words are', async () => {
   await api('POST', '/api/documents', { title: 'Trip', content: 'Pack the passport and the charger before Friday.' });
   const r = await call('list_documents', { q: 'passport' });
   assert.match(r.text, /- Trip {2}#\w+\n {4}Pack the passport/);
+});
+
+// ------------------------------------------------------------------ checklist
+
+const DAY = (n) => {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+const idOf = (text) => text.match(/#(\S+)/)[1];
+
+test('a routine is added, listed for today, ticked and unticked', async () => {
+  const a = await call('add_checklist_item', { text: 'Skin care PM' });
+  assert.ok(!a.error, a.text);
+  assert.match(a.text, /^On the checklist: Skin care PM — ↻ Every day  #/);
+  const id = idOf(a.text);
+  assert.match((await call('list_checklist')).text, new RegExp('- \\[ \\] Skin care PM .*#' + id));
+  assert.ok(!(await call('tick_checklist_item', { id })).error);
+  assert.match((await call('list_checklist')).text, new RegExp('- \\[x\\] Skin care PM .*#' + id));
+  await call('tick_checklist_item', { id, done: false });
+  assert.match((await call('list_checklist')).text, new RegExp('- \\[ \\] Skin care PM .*#' + id));
+});
+
+test('custom days are named, and custom with none is refused', async () => {
+  const bad = await call('add_checklist_item', { text: 'Football', repeat: 'custom' });
+  assert.ok(bad.error);
+  assert.match(bad.text, /custom needs at least one day/);
+  const ok = await call('add_checklist_item', { text: 'Football', repeat: 'custom', days: ['Sat', 'Wed'] });
+  assert.ok(!ok.error, ok.text);
+  assert.match(ok.text, /↻ Wed · Sat/);
+});
+
+test('a routine can be renamed and given new skip days', async () => {
+  const id = idOf((await call('add_checklist_item', { text: 'Gym' })).text);
+  const r = await call('update_checklist_item', { id, text: 'Gym PPL', repeat: 'custom', days: ['Mon', 'Tue', 'Thu', 'Fri'] });
+  assert.ok(!r.error, r.text);
+  assert.match(r.text, /Gym PPL — ↻ Mon · Tue · Thu · Fri/);
+  const none = await call('update_checklist_item', { id });
+  assert.ok(none.error);
+  assert.match(none.text, /nothing to change/);
+});
+
+test('a new schedule keeps the old one for the days before', async () => {
+  const { item } = await api('POST', '/api/store?name=checklist', {
+    text: 'Meds', repeat: { mode: 'weekdays', days: [1, 2, 3, 4, 5] },
+    createdAt: Date.parse(DAY(-10) + 'T09:00:00'), done: {},
+  });
+  const r = await call('update_checklist_item', { id: item.id, repeat: 'daily' });
+  assert.ok(!r.error, r.text);
+  const saved = (await api('GET', '/api/store?name=checklist')).value.find((c) => c.id === item.id);
+  assert.deepStrictEqual(saved.pastRepeats.map((p) => [p.mode, p.until]), [['weekdays', DAY(0)]]);
+  assert.strictEqual(saved.repeat.mode, 'daily');
+});
+
+test('a day that has not happened, or before the item existed, cannot be ticked', async () => {
+  const id = idOf((await call('add_checklist_item', { text: 'Protein 150g' })).text);
+  const future = await call('tick_checklist_item', { id, date: DAY(1) });
+  assert.ok(future.error);
+  assert.match(future.text, /can't tick a day that hasn't happened yet/);
+  const before = await call('tick_checklist_item', { id, date: DAY(-3) });
+  assert.ok(before.error);
+  assert.match(before.text, /that is before Protein 150g existed \(added /);
+});
+
+test('history shows each routine with its streak, and leaves one-offs out', async () => {
+  const id = idOf((await call('add_checklist_item', { text: 'Journal' })).text);
+  await call('tick_checklist_item', { id });
+  await call('add_checklist_item', { text: 'Reply to Priya', repeat: 'once' });
+  const h = await call('checklist_history', { days: 7 });
+  assert.ok(!h.error, h.text);
+  assert.match(h.text, /Journal {2}[–■·○]{6}■ {2}streak 1 · 1\/1/);
+  assert.doesNotMatch(h.text, /Reply to Priya/);
+  assert.ok((await call('checklist_history', { days: 0 })).error, 'days below 1 is refused');
 });
