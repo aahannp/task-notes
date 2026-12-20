@@ -11388,9 +11388,9 @@ function explainNetError(d) {
   return 'Could not reach GitHub: <code>' + escapeHtml(e) + '</code>';
 }
 
-// The updater does its work quietly; the pill only appears when there is
-// something to do: restart into a version that is ready, or fetch one by hand
-// when this copy cannot update itself.
+// The pill always says which version this is, so you know what you are on.
+// Its words change only when there is something to do: restart into a version
+// that is ready, or fetch one by hand when this copy cannot update itself.
 function updAuto() { return !!(updState && !updState.problem); }
 function renderVerPill() {
   const pill = $('#verPill');
@@ -11404,8 +11404,16 @@ function renderVerPill() {
     label = 'Update available';
     title = 'Version ' + updV(d.latest) + ' is available (you have ' + d.current + ')';
   }
-  pill.hidden = !label;
-  if (!label) return;
+  if (!label) {
+    const v = (s && s.current) || (d && d.current);
+    pill.hidden = !v;
+    if (!v) return;
+    pill.textContent = 'v' + updV(v);
+    pill.className = 'mcp-pill';
+    pill.title = 'Task Notes ' + updV(v) + (d && d.newer ? '; ' + updV(d.latest) + ' is on its way' : '');
+    return;
+  }
+  pill.hidden = false;
   pill.textContent = label;
   pill.className = 'mcp-pill new';
   pill.title = title;
