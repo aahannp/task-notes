@@ -190,6 +190,33 @@ function mondayOf(d) {
 // food a sentence means, and to name meals the way the page does.
 const Nutrition = require('../public/nutrition-core.js');
 
+// --------------------------------------------------------------- checklist
+//
+// What is due on which day, skip days, history and streaks come from the file
+// the page loads too, so Claude and the app agree on what was missed.
+const Checklist = require('../public/checklist-core.js');
+const CK_REPEATS = ['daily', 'weekdays', 'weekends', 'custom', 'once'];
+
+// The schedule a call asks for: null for a one-off, else { mode, days }.
+function ckRepeat(a) {
+  const mode = oneOf('repeat', CK_REPEATS, a.repeat) || 'daily';
+  if (mode === 'once') return null;
+  const days = (a.days || []).map((d) => {
+    const i = Checklist.DAY_FULL.indexOf(d);
+    if (i < 0) throw new Error('days are names like Mon, Tue, got ' + JSON.stringify(d));
+    return i;
+  });
+  if (mode === 'custom' && !days.length) throw new Error('custom needs at least one day');
+  return { mode, days: mode === 'custom' ? days : [1, 2, 3, 4, 5] };
+}
+const ckLine = (c) => c.text + (c.repeat ? ' — ↻ ' + Checklist.repeatLabel(c) : '') + '  #' + c.id;
+const ckAll = async () => (await store('checklist')).map(Checklist.norm);
+async function ckFind(id) {
+  const c = (await ckAll()).find((x) => x.id === id);
+  if (!c) throw new Error('no checklist item with id ' + id);
+  return c;
+}
+
 async function nut(method, p, body) {
   try { return await api(method, '/api/nutrition' + p, body); } catch (e) {
     // A copy of the app started before Nutrition existed has no such routes
@@ -1895,6 +1922,121 @@ const TOOLS = [
     },
   },
 
+  // -------------------------------------------------------------- checklist
+  {
+    name: 'list_checklist',
+    description: 'The checklist for a day: routines (gym, skin care, meds…) and one-offs, each ticked or not. Defaults to today.',
+    inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD. Defaults to today.' } } },
+    async run(a) {
+      const day = theDate(a);
+      const items = (await ckAll()).filter((c) => Checklist.onDay(c, day));
+      if (!items.length) return 'Nothing on the checklist for ' + day + '.';
+      return day + '\n' + items.map((c) => '- [' + (Checklist.isDone(c, day) ? 'x' : ' ') + '] ' + ckLine(c)).join('\n');
+    },
+  },
+  {
+    name: 'add_checklist_item',
+    write: true,
+    description: 'Add something to tick off: a routine that repeats (every day unless told otherwise) or a one-off. The days a routine is not on are its skip days and never count as missed.',
+    inputSchema: {
+      type: 'object',
+      required: ['text'],
+      properties: {
+        text: { type: 'string' },
+        repeat: { type: 'string', enum: CK_REPEATS, description: 'Defaults to daily. "once" for a one-off.' },
+        days: { type: 'array', items: { type: 'string', enum: Checklist.DAY_FULL }, description: 'For custom: the days it is on, e.g. ["Mon","Wed","Fri"].' },
+      },
+    },
+    async run(a) {
+      const r = await addStore('checklist', {
+        text: need(a, 'text'), repeat: ckRepeat(a), pastRepeats: [], createdAt: Date.now(), done: {},
+      });
+      return 'On the checklist: ' + ckLine(Checklist.norm(r.item));
+    },
+  },
+  {
+    name: 'update_checklist_item',
+    write: true,
+    description: 'Rename a checklist item, or change which days a routine is on (and so its skip days). A new schedule applies from today; past days keep the one they had, so history and streaks stay true.',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string' },
+        text: { type: 'string' },
+        repeat: { type: 'string', enum: CK_REPEATS.filter((m) => m !== 'once') },
+        days: { type: 'array', items: { type: 'string', enum: Checklist.DAY_FULL }, description: 'The days it is on. Given alone, means custom.' },
+      },
+    },
+    async run(a) {
+      const c = await ckFind(need(a, 'id'));
+      const patch = {};
+      if (a.text !== undefined) patch.text = need(a, 'text');
+      if (a.repeat !== undefined || a.days !== undefined) {
+        const r = ckRepeat({ repeat: a.repeat || 'custom', days: a.days });
+        if (!r) throw new Error('a routine cannot become a one-off; remove it in the app instead');
+        Checklist.setRepeat(c, r, today());
+        Object.assign(patch, { repeat: c.repeat, pastRepeats: c.pastRepeats });
+      }
+      const res = await patchStore('checklist', c.id, some(patch));
+      return 'Checklist updated: ' + ckLine(Checklist.norm(res.item));
+    },
+  },
+  {
+    name: 'tick_checklist_item',
+    write: true,
+    description: 'Tick a checklist item for a day (today by default), or untick it with done: false. Past days can be ticked, for the day you forgot.',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string' },
+        date: { type: 'string', description: 'YYYY-MM-DD. Defaults to today.' },
+        done: { type: 'boolean', description: 'false to untick. Defaults to true.' },
+      },
+    },
+    async run(a) {
+      const day = theDate(a);
+      const c = await ckFind(need(a, 'id'));
+      if (day > today()) throw new Error("can't tick a day that hasn't happened yet");
+      const added = Checklist.dayOf(c.createdAt);
+      if (day < added) throw new Error('that is before ' + c.text + ' existed (added ' + added + ')');
+      // ponytail: read-then-write of `done`; a tick made in the app in the same
+      // instant could be lost. A server-side per-day patch if that ever bites.
+      c.done = Object.assign({}, c.done);
+      if (a.done === false) delete c.done[day];
+      else c.done[day] = Date.now();
+      await patchStore('checklist', c.id, { done: c.done });
+      return (a.done === false ? 'Unticked ' : 'Ticked ') + c.text + ' for ' + day
+        + (c.repeat ? ' · streak ' + Checklist.streak(c, today()) : '') + '  #' + c.id;
+    },
+  },
+  {
+    name: 'checklist_history',
+    description: 'How the routines went: each one over the last N days (14 unless told otherwise) with its streak. ■ done, · missed, ○ today and not done yet, – skip day. One-offs are left out.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        days: { type: 'number', description: '1 to 90. Defaults to 14.' },
+        id: { type: 'string', description: 'Just this routine.' },
+      },
+    },
+    async run(a) {
+      const n = a.days == null ? 14 : a.days;
+      if (!(Number.isInteger(n) && n >= 1 && n <= 90)) throw new Error('days must be a whole number from 1 to 90');
+      const end = today();
+      const rows = (await ckAll()).filter((c) => c.repeat && (!a.id || c.id === a.id));
+      if (!rows.length) return a.id ? 'No routine with id ' + a.id + '.' : 'No routines on the checklist yet.';
+      const mark = { done: '■', missed: '·', open: '○', off: '–' };
+      return Checklist.shiftDay(end, 1 - n) + ' to ' + end + '\n' + rows.map((c) => {
+        const h = Checklist.history(c, end, n);
+        const done = h.filter((x) => x.state === 'done').length;
+        const due = h.filter((x) => x.state !== 'off').length;
+        return c.text + '  ' + h.map((x) => mark[x.state]).join('') + '  streak ' + Checklist.streak(c, end)
+          + ' · ' + done + '/' + due + '  #' + c.id;
+      }).join('\n');
+    },
+  },
   // -------------------------------------------------------------------- gym
   //
   // Read-only. Workouts come from the Hevy export, imported on the Gym page.
