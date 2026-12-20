@@ -165,6 +165,19 @@ test('junk in pastRepeats is dropped', () => {
   assert.deepStrictEqual(c.pastRepeats, []);
 });
 
+test('turning a one-off into a routine does not invent misses before the change', () => {
+  const c = mk({ repeat: null });
+  C.setRepeat(c, { mode: 'daily' }, '2026-09-28');
+  assert.ok(!C.isDue(c, SAT), 'as a one-off it was never due');
+  assert.ok(C.isDue(c, '2026-09-28'));
+  assert.deepStrictEqual(C.history(c, '2026-09-27', 2).map((h) => h.state), ['off', 'off']);
+  assert.strictEqual(C.streak(c, '2026-09-28'), 0);
+});
+
+test('a day picked twice counts once', () => {
+  assert.deepStrictEqual(normChecklist({ text: 'x', repeat: { mode: 'custom', days: [1, 1, 3] } }).repeat.days, [1, 3]);
+});
+
 test('the page loads the shared rules instead of keeping its own copy', () => {
   assert.match(html, /<script src="\/checklist-core\.js"><\/script>/);
   assert.ok(!/mode === 'weekdays'/.test(html), 'a second copy of the rules would drift');
