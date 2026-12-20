@@ -183,6 +183,57 @@ test('the page loads the shared rules instead of keeping its own copy', () => {
   assert.ok(!/mode === 'weekdays'/.test(html), 'a second copy of the rules would drift');
 });
 
+// ---- the page writes the checklist without wiping what Claude wrote ------
+// Claude writes checklist.json too, and the page may not have noticed yet: it
+// does not look while you type. This runs the page's real save path against a
+// stand-in server.
+function pageSaves(server, opts) {
+  const src = html.slice(html.indexOf('let ckQueue'), html.indexOf('function ckToggle'));
+  const puts = [];
+  const fetch = async (url, o) => {
+    if (o && o.method === 'PUT') {
+      server = JSON.parse(o.body); puts.push(server);
+      return { ok: true, json: async () => ({ rev: puts.length + 1 }) };
+    }
+    if (opts && opts.failRead) throw new Error('offline');
+    return { ok: true, json: async () => ({ value: server }) };
+  };
+  const page = new Function('fetch', 'normChecklist', 'renderChecklist', 'flash', 'knownRev',
+    'let checklist = [];\n' + src + '\nreturn { ckMutate };')(fetch, normChecklist, () => {}, () => {}, { stores: {} });
+  return { page, puts };
+}
+
+test('a change in the app keeps what Claude wrote since the page last looked', async () => {
+  const { page, puts } = pageSaves([{ id: 'a', text: 'Gym', repeat: { mode: 'daily' }, createdAt: at(MON), done: { [MON]: 1 } }]);
+  await page.ckMutate((list) => { list.push(normChecklist({ id: 'b', text: 'Meds' })); });
+  assert.deepStrictEqual(puts[0].map((c) => c.id), ['a', 'b']);
+  assert.deepStrictEqual(puts[0][0].done, { [MON]: 1 }, "Claude's tick survives");
+});
+
+test('if the checklist cannot be read, nothing is written over it', async () => {
+  const { page, puts } = pageSaves([], { failRead: true });
+  await page.ckMutate((list) => { list.push(normChecklist({ text: 'x' })); });
+  assert.strictEqual(puts.length, 0);
+});
+
+test('two quick changes both land', async () => {
+  const { page, puts } = pageSaves([]);
+  page.ckMutate((list) => { list.push(normChecklist({ id: 'a', text: 'Gym' })); });
+  await page.ckMutate((list) => { list.push(normChecklist({ id: 'b', text: 'Meds' })); });
+  assert.deepStrictEqual(puts[puts.length - 1].map((c) => c.id), ['a', 'b']);
+});
+
+test('every checklist change goes through the read-then-write path', () => {
+  assert.doesNotMatch(html, /saveChecklist\(/);
+});
+
+test('a store that Claude creates is noticed, not swallowed as the baseline', () => {
+  const poll = html.slice(html.indexOf('async function pollExternalChanges'));
+  const body = poll.slice(0, poll.indexOf('\n}\n'));
+  assert.doesNotMatch(body, /: knownRev\.stores\[k\] && /);
+  assert.match(body, /\(knownRev\.stores\[k\] \|\| 0\) !== \(r\.stores\[k\] \|\| 0\)/);
+});
+
 // The rules above were all correct while the panel still showed yesterday's
 // ticks, because nothing re-rendered it on a day change. Unit tests cannot see
 // that, so this checks the wiring itself: the day loader must repaint the list.

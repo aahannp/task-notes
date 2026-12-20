@@ -111,6 +111,10 @@ const today = () => iso(new Date());
 function theDate(a) {
   const d = (a && a.date) || today();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('date must be YYYY-MM-DD, got ' + JSON.stringify(d));
+  // 2026-02-30 has the right shape but is no day at all.
+  const [y, m, n] = d.split('-').map(Number);
+  const t = new Date(y, m - 1, n);
+  if (t.getMonth() !== m - 1 || t.getDate() !== n) throw new Error(d + ' is not a real day');
   return d;
 }
 function need(a, k) {
@@ -1949,7 +1953,9 @@ const TOOLS = [
     },
     async run(a) {
       const r = await addStore('checklist', {
-        text: need(a, 'text'), repeat: ckRepeat(a), pastRepeats: [], createdAt: Date.now(), done: {},
+        // Days given without a repeat mean just those days, as in update.
+        text: need(a, 'text'), repeat: ckRepeat({ repeat: a.repeat || (a.days ? 'custom' : undefined), days: a.days }),
+        pastRepeats: [], createdAt: Date.now(), done: {},
       });
       return 'On the checklist: ' + ckLine(Checklist.norm(r.item));
     },
