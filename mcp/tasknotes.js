@@ -2034,13 +2034,21 @@ const TOOLS = [
       const rows = (await ckAll()).filter((c) => c.repeat && (!a.id || c.id === a.id));
       if (!rows.length) return a.id ? 'No routine with id ' + a.id + '.' : 'No routines on the checklist yet.';
       const mark = { done: '■', missed: '·', open: '○', off: '–' };
-      return Checklist.shiftDay(end, 1 - n) + ' to ' + end + '\n' + rows.map((c) => {
+      const from = Checklist.shiftDay(end, 1 - n);
+      let out = from + ' to ' + end + '\n' + rows.map((c) => {
         const h = Checklist.history(c, end, n);
         const done = h.filter((x) => x.state === 'done').length;
         const due = h.filter((x) => x.state !== 'off').length;
         return c.text + '  ' + h.map((x) => mark[x.state]).join('') + '  streak ' + Checklist.streak(c, end)
           + ' · ' + done + '/' + due + '  #' + c.id;
       }).join('\n');
+      // Over two weeks or more, the trend: due days done, week by week.
+      if (n >= 14) {
+        const weeks = Checklist.buckets(rows, from, end, 'week').filter((b) => b.due)
+          .map((b) => b.start + ' ' + Math.round(100 * b.done / b.due) + '% (' + b.done + '/' + b.due + ')');
+        if (weeks.length) out += '\nBy week (due days done): ' + weeks.join(' · ');
+      }
+      return out;
     },
   },
   // -------------------------------------------------------------------- gym

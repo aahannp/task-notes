@@ -1797,6 +1797,18 @@
   .wt-item button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 13px; line-height: 1; }
   .wt-item button:hover { color: var(--c-ff8f8f); }
 
+  /* ---- How far back the Checklist page looks, and the routine trend ---- */
+  #page-checklist .page-head { align-items: center; }
+  .ckp-range { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel-2); }
+  .ckp-range span { font-size: 11.5px; color: var(--muted); padding: 0 6px 0 8px; }
+  .ckp-range button { font-family: var(--ui); font-size: 11.5px; padding: 3px 10px; border: 0; border-radius: 99px; background: none; color: var(--muted); cursor: pointer; }
+  .ckp-range button.on { background: var(--panel); color: var(--text); font-weight: 600; }
+  .rt-note { font-size: 11.5px; color: var(--muted); }
+  #rtChart svg { display: block; width: 100%; height: auto; }
+  .rt-bar { fill: var(--accent); }
+  .rt-hit:hover .rt-bar { opacity: .75; }
+  .ckp-rate { width: 56px; flex-shrink: 0; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
   /* ---- Checklist page: a routine per row — its days, two weeks, its streak ---- */
   .ckp-add { margin: 4px 0 14px; }
   .ckp-row { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: var(--r-sm); }
@@ -5853,6 +5865,14 @@
   <div class="page-inner">
     <div class="page-head">
       <div><h2>Checklist</h2><p class="page-sub">Your routines, the days they're on, and how they've gone.</p></div>
+      <div class="ckp-range" role="group" aria-label="How far back to look">
+        <span>Show</span>
+        <button type="button" data-ckrange="28">4 wks</button>
+        <button type="button" data-ckrange="84">12 wks</button>
+        <button type="button" data-ckrange="182">6 months</button>
+        <button type="button" data-ckrange="365">1 year</button>
+        <button type="button" data-ckrange="all">All</button>
+      </div>
     </div>
     <div class="wt" id="wtCard">
       <div class="wt-head">
@@ -5866,6 +5886,11 @@
       <div class="wt-sum" id="wtSum"></div>
       <div id="wtChart"></div>
       <div class="wt-list" id="wtList"></div>
+    </div>
+    <div class="wt" id="rtCard">
+      <div class="wt-head"><span class="wt-title">Routines</span><span class="rt-note">Share of due days done. Skip days don't count.</span></div>
+      <div class="wt-sum" id="rtSum"></div>
+      <div id="rtChart"></div>
     </div>
     <div class="ck-add ckp-add">
       <input id="ckpNew" class="ck-new" placeholder="Add a routine…" autocomplete="off" aria-label="Add a routine" />
@@ -10811,6 +10836,14 @@ function ckInit() {
   $('#ckMore').onclick = () => openPage('checklist');
   $('#ckpAdd').onclick = ckpAdd;
   $('#wtLogBtn').onclick = wtLog;
+  document.querySelectorAll('[data-ckrange]').forEach((b) => {
+    b.onclick = () => {
+      ckRange = b.dataset.ckrange;
+      localStorage.setItem('tn.ckRange', ckRange);
+      renderChecklistPage();
+      renderWeight();
+    };
+  });
   ['#wtKg', '#wtDate'].forEach((q) => {
     $(q).onkeydown = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); wtLog(); }
@@ -10836,11 +10869,25 @@ function ckInit() {
 const ckDayName = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const CK_STATE = { done: 'done', missed: 'missed', open: 'not done yet', off: 'skip day' };
 
+// How far back the page looks, remembered between visits. "All" reaches back
+// to the oldest routine (and, for weight, to the first weigh-in there is).
+let ckRange = localStorage.getItem('tn.ckRange') || '84';
+const CK_RANGE_LABEL = { 28: '4 wks', 84: '12 wks', 182: '6 months', 365: '1 year', all: 'All' };
+function ckRangeFrom(today, oldest) {
+  return ckRange === 'all' ? (oldest || '2000-01-01') : Checklist.shiftDay(today, 1 - Number(ckRange));
+}
+
 function renderChecklistPage() {
   const body = $('#ckpBody');
   if (!body) return;
   const today = iso(new Date());
   const routines = checklist.filter((c) => c.repeat && Checklist.dayOf(c.createdAt) <= today);
+  document.querySelectorAll('[data-ckrange]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.ckrange === ckRange);
+    b.setAttribute('aria-pressed', String(b.dataset.ckrange === ckRange));
+  });
+  const from = ckRangeFrom(today, routines.map((c) => Checklist.dayOf(c.createdAt)).sort()[0]);
+  renderRoutineTrend(routines, from, today);
   const once = checklist.filter((c) => !c.repeat && !Object.keys(c.done).length && Checklist.dayOf(c.createdAt) <= today);
   let html = '';
   if (!routines.length) {
@@ -10849,8 +10896,9 @@ function renderChecklistPage() {
     const head = Checklist.history(routines[0], today, 14)
       .map((h) => '<span>' + CK_DAY_NAMES[new Date(h.day + 'T12:00:00').getDay()] + '</span>').join('');
     html += '<div class="ckp-row ckp-head" aria-hidden="true"><span class="ckp-name"></span><span class="ckp-days">Days it\u2019s on</span>'
-      + '<div class="ck-cells">' + head + '</div><span class="ck-streak">Streak</span><span class="ckp-x"></span></div>'
-      + routines.map((c) => ckpRow(c, today)).join('');
+      + '<div class="ck-cells">' + head + '</div><span class="ckp-rate">' + CK_RANGE_LABEL[ckRange] + '</span>'
+      + '<span class="ck-streak">Streak</span><span class="ckp-x"></span></div>'
+      + routines.map((c) => ckpRow(c, today, from)).join('');
   }
   if (once.length) html += '<div class="ck-sec">Just once</div>' + once.map(ckpOnce).join('');
   body.innerHTML = html;
@@ -10871,7 +10919,8 @@ function renderChecklistPage() {
 const ckDel = (c) => '<button class="ck-del" data-ckdel="' + c.id + '" title="Remove" aria-label="Remove ' + escapeHtml(c.text) + '">'
   + '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>';
 
-function ckpRow(c, today) {
+function ckpRow(c, today, from) {
+  const r = Checklist.rate([c], from, today);
   const start = Checklist.dayOf(c.createdAt);
   const on = Checklist.daysOf(c.repeat);
   const days = CK_DAY_NAMES.map((n, i) => '<button type="button" class="ckp-day' + (on.includes(i) ? ' on' : '') + '"'
@@ -10887,6 +10936,7 @@ function ckpRow(c, today) {
     + '<div class="ckp-name" data-cktxt="' + c.id + '" title="Click to rename"><span class="ck-label">' + escapeHtml(c.text) + '</span></div>'
     + '<div class="ckp-days" role="group" aria-label="Days ' + escapeHtml(c.text) + ' is on">' + days + '</div>'
     + '<div class="ck-cells">' + cells + '</div>'
+    + '<span class="ckp-rate" title="' + r.done + ' of ' + r.due + ' due days done">' + (r.due ? Math.round(100 * r.done / r.due) + '%' : '\u2013') + '</span>'
     + '<span class="ck-streak" title="Due days ticked in a row">' + Checklist.streak(c, today) + '</span>'
     + ckDel(c) + '</div>';
 }
@@ -10916,6 +10966,45 @@ function ckpAdd() {
   box.value = '';
   ckMutate((list) => { list.push(normChecklist({ text, repeat: { mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6] } })); });
 }
+// Every routine together: the share of due days done, a bar per week, or per
+// month once the range is longer than six months. One axis, 0 to 100%.
+function renderRoutineTrend(routines, from, today) {
+  const span = Math.round((new Date(today + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5) + 1;
+  const unit = span > 186 ? 'month' : 'week';
+  const b = Checklist.buckets(routines, from, today, unit);
+  const pct = (x) => Math.round(100 * x.done / x.due);
+  const name = unit === 'month' ? 'month' : 'week';
+  const had = b.filter((x) => x.due);
+  if (!had.length) {
+    $('#rtSum').innerHTML = '<span>No routine days in this range yet.</span>';
+    $('#rtChart').innerHTML = '';
+    return;
+  }
+  const now = b[b.length - 1], prev = b[b.length - 2];
+  $('#rtSum').innerHTML = (now.due ? '<b>' + pct(now) + '%</b><span>this ' + name + '</span>' : '<span>Nothing due this ' + name + ' yet</span>')
+    + (prev && prev.due ? '<span> \u00b7 last ' + name + ' </span>' + pct(prev) + '%' : '')
+    + '<span> \u00b7 ' + CK_RANGE_LABEL[ckRange].toLowerCase() + ' </span>'
+    + Math.round(100 * had.reduce((s, x) => s + x.done, 0) / had.reduce((s, x) => s + x.due, 0)) + '%';
+  const W = Math.max(320, Math.round($('#rtChart').clientWidth) || 600), H = 140, L = 36, R = 8, T = 8, B = 22;
+  const slot = (W - L - R) / b.length, bw = Math.max(2, Math.min(28, slot - 2));
+  const y = (p) => T + (H - T - B) * (100 - p) / 100;
+  const label = (x) => (unit === 'month'
+    ? new Date(x.start + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+    : 'Week of ' + new Date(x.start + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
+  let svg = [0, 50, 100].map((p) => '<line class="wt-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(p) + '" y2="' + y(p) + '"/>'
+    + '<text class="wt-axis" x="' + (L - 6) + '" y="' + (y(p) + 3.5) + '" text-anchor="end">' + p + '%</text>').join('');
+  svg += b.map((x, i) => {
+    const cx = L + slot * i + (slot - bw) / 2;
+    const tip = label(x) + ': ' + (x.due ? x.done + ' of ' + x.due + ' due days (' + pct(x) + '%)' : 'nothing due');
+    return '<g class="rt-hit"><title>' + tip + '</title><rect x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + (H - T - B) + '" fill="transparent"/>'
+      + (x.due && x.done ? '<rect class="rt-bar" x="' + cx + '" y="' + y(pct(x)) + '" width="' + bw + '" height="' + (y(0) - y(pct(x))) + '" rx="3"/>' : '') + '</g>';
+  }).join('');
+  const short = (x) => label(x).replace('Week of ', '');
+  svg += '<text class="wt-axis" x="' + L + '" y="' + (H - 6) + '">' + short(b[0]) + '</text>'
+    + '<text class="wt-axis" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + short(now) + '</text>';
+  $('#rtChart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Share of routine days done by '
+    + name + '. Each routine\u2019s own share is in its row below.">' + svg + '</svg>';
+}
 // end of the Checklist page
 
 // =====================================================================
@@ -10931,7 +11020,7 @@ async function renderWeight() {
   $('#wtDate').max = today;
   if (!$('#wtDate').value) $('#wtDate').value = today;
   let r;
-  try { r = await (await fetch('/api/nutrition/weights?from=' + Nutrition.shiftDay(today, -89) + '&to=' + today)).json(); } catch { return; }
+  try { r = await (await fetch('/api/nutrition/weights?from=' + ckRangeFrom(today) + '&to=' + today)).json(); } catch { return; }
   const s = r.stats || {}, ch = Nutrition.weightChange(r.weights || [], today);
   if (!s.latest) {
     $('#wtSum').innerHTML = '<span>No weigh-ins yet. Log one above; the trend starts with the first.</span>';
@@ -10951,7 +11040,7 @@ async function renderWeight() {
 }
 
 // Every weigh-in as a dot and the 7-day average as a line, from the first
-// reading in the last 90 days to today. One y-axis, a recessive grid, and the
+// reading in the page's range to today. One y-axis, a recessive grid, and the
 // exact numbers on hover. Drawn at the card's own width, so a dot stays round.
 function wtChart(t, today, width) {
   if (!t.length) return '';

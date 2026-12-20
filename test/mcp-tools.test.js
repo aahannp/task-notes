@@ -270,3 +270,11 @@ test('weight is offered under plain names, and keeps its hundredths', async () =
   assert.ok(!h.error, h.text);
   assert.match(h.text, /77\.15/);
 });
+
+test('history over two weeks or more also gives the rate by week', async () => {
+  await call('add_checklist_item', { text: 'Read 10 pages' });
+  const h = await call('checklist_history', { days: 14 });
+  assert.ok(!h.error, h.text);
+  assert.match(h.text, /\nBy week \(due days done\): .*\d+% \(\d+\/\d+\)/);
+  assert.doesNotMatch((await call('checklist_history', { days: 7 })).text, /By week/);
+});
