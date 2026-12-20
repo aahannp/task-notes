@@ -1765,6 +1765,31 @@
   .ck-row:hover .ck-del, .ck-del:focus-visible { opacity: 1; }
   .ck-del:hover { color: var(--c-ff8f8f); border-color: rgba(255,107,129,.4); }
   .ck-empty { font-size: 12.5px; color: var(--muted); padding: 12px 2px 6px; }
+  .ck-more { font-family: var(--ui); font-size: 11.5px; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 2px 4px; }
+  .ck-more:hover { color: var(--text); }
+
+  /* ---- Checklist page: a routine per row — its days, two weeks, its streak ---- */
+  .ckp-add { margin: 4px 0 14px; }
+  .ckp-row { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: var(--r-sm); }
+  .ckp-row:not(.ckp-head):hover { background: var(--panel-2); }
+  .ckp-name { flex: 1; min-width: 0; font-size: 13.5px; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ckp-days { display: flex; gap: 3px; flex-shrink: 0; width: 196px; }
+  .ckp-head > *, .ckp-head .ck-cells > span { font-size: 10px; font-weight: 600; color: var(--muted); }
+  /* A day it is on is solid; a skip day is only an outline. */
+  .ckp-day { width: 25px; height: 25px; padding: 0; border-radius: 7px; font-family: var(--ui); font-size: 11px; font-weight: 600;
+    border: 1px dashed var(--line-2); background: none; color: var(--muted); cursor: pointer; }
+  .ckp-day:hover { color: var(--text); }
+  .ckp-day.on { border-style: solid; border-color: var(--accent); color: var(--text);
+    background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .ck-cells { display: flex; gap: 3px; flex-shrink: 0; }
+  .ck-cells > * { width: 18px; text-align: center; }
+  .ck-cell { height: 18px; padding: 0; border-radius: 5px; border: 1.5px solid var(--line-2); background: none; cursor: pointer; }
+  .ck-cell.s-done { background: #4ab87a; border-color: #4ab87a; }
+  .ck-cell.s-open { border-color: var(--accent); }
+  .ck-cell.s-off { border-style: dashed; opacity: .45; }
+  .ck-cell:disabled { opacity: .15; cursor: default; }
+  .ck-streak { width: 44px; flex-shrink: 0; text-align: right; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ckp-x { width: 28px; flex-shrink: 0; }
   @media (prefers-reduced-motion: reduce) {
     .ck-prog i, .ck-txt, .ck-label::after, .ck-box, .ck-box path, .ck-rep .ck-rep-ic { transition: none; }
   }
@@ -4889,6 +4914,7 @@
     <button class="nav-btn" data-page="ideas"><svg class="ico" viewBox="0 0 24 24"><use href="#i-ideas"/></svg>Ideas</button>
     <button class="nav-btn" data-page="calendar"><svg class="ico" viewBox="0 0 24 24"><use href="#i-calendar"/></svg>Calendar</button>
     <button class="nav-btn" data-page="gym"><svg class="ico" viewBox="0 0 24 24"><use href="#i-gym"/></svg>Gym</button>
+    <button class="nav-btn" data-page="checklist"><svg class="ico" viewBox="0 0 24 24"><use href="#i-tasks"/></svg>Checklist</button>
     <button class="nav-btn" data-page="graph" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-tasks"/></svg>Graph<span class="nav-badge" id="graphBadge"></span></button>
     <button class="nav-btn" data-page="due" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Due<span class="nav-badge" id="dueBadge"></span></button>
     <button class="nav-btn" data-page="reminders" data-gone><svg class="ico" viewBox="0 0 24 24"><use href="#i-reminders"/></svg>Reminders</button>
@@ -5089,6 +5115,7 @@
       <span class="ck-title">Checklist</span>
       <span class="ck-count" id="ckCount">0/0</span>
       <span class="ck-all">All clear</span>
+      <button class="ck-more" id="ckMore" type="button" title="Every routine, its days and its last two weeks">All routines ›</button>
     </div>
     <div class="ck-body">
       <div class="ck-prog"><i id="ckProg"></i></div>
@@ -5790,6 +5817,19 @@
       <input type="file" id="gymFile" accept=".csv,text/csv" hidden />
     </div>
     <div id="gymBody"></div>
+  </div>
+</div>
+
+<div class="page hidden" id="page-checklist">
+  <div class="page-inner">
+    <div class="page-head">
+      <div><h2>Checklist</h2><p class="page-sub">Your routines, the days they're on, and how they've gone.</p></div>
+    </div>
+    <div class="ck-add ckp-add">
+      <input id="ckpNew" class="ck-new" placeholder="Add a routine…" autocomplete="off" aria-label="Add a routine" />
+      <button class="addbtn" id="ckpAdd" title="Add a routine, on every day until you switch days off"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+    </div>
+    <div class="ck-list" id="ckpBody"></div>
   </div>
 </div>
 
@@ -7750,7 +7790,7 @@ let todayScrollY = 0;      // where the board was, to come back to it
 // no Settings switch to bring them back. What they stored stays in the data
 // folder untouched; only the way in is gone.
 const GONE = new Set(['tasks', 'projects', 'graph', 'due', 'reminders', 'focus', 'nutrition', 'review']);
-const PAGES = ['tasks', 'projects', 'learning', 'docs', 'ideas', 'inbox', 'review', 'calendar', 'reminders', 'focus', 'due', 'graph', 'nutrition', 'gym']
+const PAGES = ['tasks', 'projects', 'learning', 'docs', 'ideas', 'inbox', 'review', 'calendar', 'reminders', 'focus', 'due', 'graph', 'nutrition', 'gym', 'checklist']
   .filter((p) => !GONE.has(p));
 // Can this page be reached right now? Not if it is gone, and not if it is
 // switched off in Settings — a hidden tab whose shortcut still opened it was
@@ -7875,6 +7915,7 @@ async function openPage(name) {
   if (name === 'graph') await renderGraph();
   if (name === 'nutrition') await renderNutritionPage();
   if (name === 'gym') await renderGymPage(switching);
+  if (name === 'checklist') renderChecklistPage();
 }
 // Back to the board. The tabs stay open — that is the point of a tab — so
 // coming back to a page puts you where you left it.
@@ -10568,6 +10609,7 @@ function renderChecklist() {
   const once = items.filter((c) => !c.repeat);
   const done = items.filter((c) => ckIsDone(c, day)).length;
 
+  $('#ckMore').hidden = !pageOn('checklist');
   $('#ckCount').textContent = done + '/' + items.length;
   $('#ckProg').style.width = items.length ? (done / items.length * 100) + '%' : '0%';
   wrap.classList.toggle('done', items.length > 0 && done === items.length);
@@ -10627,13 +10669,12 @@ function ckMutate(fn) {
       })).json();
       if (r && r.rev) knownRev.stores.checklist = r.rev;
     } catch { flash('Could not save the checklist'); }
-    renderChecklist();
+    ckRefresh();
   });
   return ckQueue;
 }
 
-function ckToggle(id) {
-  const day = iso(current);
+function ckToggle(id, day = iso(current)) {
   ckMutate((list) => {
     const c = list.find((x) => x.id === id);
     if (!c) return;
@@ -10643,6 +10684,11 @@ function ckToggle(id) {
 }
 function ckRemove(id) {
   ckMutate((list) => list.filter((x) => x.id !== id));
+}
+// Today's list and the Checklist page show the same items; a change repaints both.
+function ckRefresh() {
+  renderChecklist();
+  if (activePage === 'checklist') renderChecklistPage();
 }
 // Edit in place: a checklist item is one line of text, so a modal for it would
 // be heavier than the thing being edited.
@@ -10660,12 +10706,12 @@ function ckEdit(id, el) {
   const commit = () => {
     const v = input.value.trim();
     if (v && v !== c.text) ckMutate((list) => { const x = list.find((i) => i.id === id); if (x) x.text = v; });
-    else renderChecklist();
+    else ckRefresh();
   };
   input.onblur = commit;
   input.onkeydown = (e) => {
     if (e.key === 'Enter') { e.preventDefault(); commit(); }
-    else if (e.key === 'Escape') { e.preventDefault(); renderChecklist(); }
+    else if (e.key === 'Escape') { e.preventDefault(); ckRefresh(); }
     e.stopPropagation();
   };
 }
@@ -10719,12 +10765,108 @@ function ckInit() {
   });
   $('#ckRep').onclick = () => { ckDraft.repeat = !ckDraft.repeat; ckPaintDraft(); };
   $('#ckAdd').onclick = ckAddItem;
+  $('#ckMore').onclick = () => openPage('checklist');
+  $('#ckpAdd').onclick = ckpAdd;
+  $('#ckpNew').onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); ckpAdd(); }
+    e.stopPropagation();          // page shortcuts
+  };
   $('#ckNew').onkeydown = (e) => {
     if (e.key === 'Enter') { e.preventDefault(); ckAddItem(); }
     e.stopPropagation();          // N / F / T etc. are page shortcuts
   };
   ckPaintDraft();
 }
+
+// =====================================================================
+// CHECKLIST PAGE — every routine: the days it is on, its last two weeks,
+// its streak. Today keeps the quick list for the day; this is where routines
+// are looked after. Every change goes through ckMutate, like Today's.
+// =====================================================================
+const ckDayName = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const CK_STATE = { done: 'done', missed: 'missed', open: 'not done yet', off: 'skip day' };
+
+function renderChecklistPage() {
+  const body = $('#ckpBody');
+  if (!body) return;
+  const today = iso(new Date());
+  const routines = checklist.filter((c) => c.repeat && Checklist.dayOf(c.createdAt) <= today);
+  const once = checklist.filter((c) => !c.repeat && !Object.keys(c.done).length && Checklist.dayOf(c.createdAt) <= today);
+  let html = '';
+  if (!routines.length) {
+    html += '<div class="ck-empty">No routines yet. Add one above: it is on every day until you switch days off.</div>';
+  } else {
+    const head = Checklist.history(routines[0], today, 14)
+      .map((h) => '<span>' + CK_DAY_NAMES[new Date(h.day + 'T12:00:00').getDay()] + '</span>').join('');
+    html += '<div class="ckp-row ckp-head" aria-hidden="true"><span class="ckp-name"></span><span class="ckp-days">Days it\u2019s on</span>'
+      + '<div class="ck-cells">' + head + '</div><span class="ck-streak">Streak</span><span class="ckp-x"></span></div>'
+      + routines.map((c) => ckpRow(c, today)).join('');
+  }
+  if (once.length) html += '<div class="ck-sec">Just once</div>' + once.map(ckpOnce).join('');
+  body.innerHTML = html;
+
+  body.querySelectorAll('[data-ckpday]').forEach((b) => {
+    b.onclick = () => ckpToggleDay(b.closest('[data-ckp]').dataset.ckp, +b.dataset.ckpday);
+  });
+  body.querySelectorAll('[data-ckpcell]').forEach((b) => {
+    b.onclick = () => ckToggle(b.closest('[data-ckp]').dataset.ckp, b.dataset.ckpcell);
+  });
+  body.querySelectorAll('[data-ckpone] .ck-box').forEach((b) => {
+    b.onclick = () => ckToggle(b.closest('[data-ckpone]').dataset.ckpone, today);
+  });
+  body.querySelectorAll('[data-ckdel]').forEach((b) => { b.onclick = () => ckRemove(b.dataset.ckdel); });
+  body.querySelectorAll('[data-cktxt]').forEach((el) => { el.onclick = () => ckEdit(el.dataset.cktxt, el); });
+}
+
+const ckDel = (c) => '<button class="ck-del" data-ckdel="' + c.id + '" title="Remove" aria-label="Remove ' + escapeHtml(c.text) + '">'
+  + '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>';
+
+function ckpRow(c, today) {
+  const start = Checklist.dayOf(c.createdAt);
+  const on = Checklist.daysOf(c.repeat);
+  const days = CK_DAY_NAMES.map((n, i) => '<button type="button" class="ckp-day' + (on.includes(i) ? ' on' : '') + '"'
+    + ' data-ckpday="' + i + '" aria-pressed="' + on.includes(i) + '"'
+    + ' title="' + CK_DAY_FULL[i] + (on.includes(i) ? ': on. Click to make it a skip day' : ': skip day. Click to switch it on') + '">' + n + '</button>').join('');
+  const cells = Checklist.history(c, today, 14).map((h) => {
+    const what = escapeHtml(c.text) + ', ' + ckDayName(h.day) + ', ' + (h.day < start ? 'not added yet' : CK_STATE[h.state]);
+    return '<button type="button" class="ck-cell s-' + h.state + '" data-ckpcell="' + h.day + '"'
+      + ' aria-pressed="' + (h.state === 'done') + '" title="' + what + '" aria-label="' + what + '"'
+      + (h.day < start ? ' disabled' : '') + '></button>';
+  }).join('');
+  return '<div class="ckp-row" data-ckp="' + c.id + '">'
+    + '<div class="ckp-name" data-cktxt="' + c.id + '" title="Click to rename"><span class="ck-label">' + escapeHtml(c.text) + '</span></div>'
+    + '<div class="ckp-days" role="group" aria-label="Days ' + escapeHtml(c.text) + ' is on">' + days + '</div>'
+    + '<div class="ck-cells">' + cells + '</div>'
+    + '<span class="ck-streak" title="Due days ticked in a row">' + Checklist.streak(c, today) + '</span>'
+    + ckDel(c) + '</div>';
+}
+const ckpOnce = (c) => '<div class="ck-row" data-ckpone="' + c.id + '">'
+  + '<button class="ck-box" type="button" role="checkbox" aria-checked="false" aria-label="' + escapeHtml(c.text) + '">'
+  + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg></button>'
+  + '<div class="ck-txt" data-cktxt="' + c.id + '" title="Click to edit"><span class="ck-label">' + escapeHtml(c.text) + '</span></div>'
+  + ckDel(c) + '</div>';
+
+// A day switched off becomes a skip day from today on; the days before keep
+// the schedule they had. The last day cannot go: remove the routine instead.
+function ckpToggleDay(id, d) {
+  const c = checklist.find((x) => x.id === id);
+  if (!c || !c.repeat) return;
+  const on = Checklist.daysOf(c.repeat);
+  const next = on.includes(d) ? on.filter((x) => x !== d) : on.concat(d);
+  if (!next.length) return flash('A routine needs at least one day. Remove it instead.');
+  ckMutate((list) => {
+    const x = list.find((i) => i.id === id);
+    if (x) Checklist.setRepeat(x, Checklist.repeatFor(next), iso(new Date()));
+  });
+}
+function ckpAdd() {
+  const box = $('#ckpNew');
+  const text = box.value.trim();
+  if (!text) return;
+  box.value = '';
+  ckMutate((list) => { list.push(normChecklist({ text, repeat: { mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6] } })); });
+}
+// end of the Checklist page
 
 // =====================================================================
 // TODAY EXTRAS — Continue, day suggestions, resurfacing, inbox nudge.
@@ -11060,7 +11202,7 @@ const SETTING_SECTIONS = [
   { k: 'gym',       sel: '#gymToday',       label: 'Gym card',            sub: 'Your last workout and this week' },
 ];
 const SETTING_PAGES = [
-  ['learning', 'Learning'], ['docs', 'Doc'], ['ideas', 'Ideas'], ['inbox', 'Inbox'], ['calendar', 'Calendar'], ['gym', 'Gym'],
+  ['learning', 'Learning'], ['docs', 'Doc'], ['ideas', 'Ideas'], ['inbox', 'Inbox'], ['calendar', 'Calendar'], ['gym', 'Gym'], ['checklist', 'Checklist'],
 ];
 
 let settings = null;

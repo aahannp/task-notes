@@ -209,7 +209,7 @@ test('a routine can be renamed and given new skip days', async () => {
   const id = idOf((await call('add_checklist_item', { text: 'Gym' })).text);
   const r = await call('update_checklist_item', { id, text: 'Gym PPL', repeat: 'custom', days: ['Mon', 'Tue', 'Thu', 'Fri'] });
   assert.ok(!r.error, r.text);
-  assert.match(r.text, /Gym PPL — ↻ Mon · Tue · Thu · Fri/);
+  assert.match(r.text, /Gym PPL — ↻ Skips Sun · Wed · Sat/);
   const none = await call('update_checklist_item', { id });
   assert.ok(none.error);
   assert.match(none.text, /nothing to change/);
