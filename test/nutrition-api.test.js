@@ -215,7 +215,7 @@ let weighId;
 test('logging weight, and logging again the same day corrects it', async () => {
   const a = await api('POST', '/api/nutrition/weights', { date: TODAY, kg: 80.14 });
   assert.strictEqual(a.code, 201);
-  assert.strictEqual(a.body.weight.kg, 80.1);
+  assert.strictEqual(a.body.weight.kg, 80.14);
   weighId = a.body.weight.id;
   const b = await api('POST', '/api/nutrition/weights', { date: TODAY, kg: 79.9 });
   assert.strictEqual(b.code, 200);
@@ -303,4 +303,11 @@ test('everything is still there after a restart', async () => {
   assert.deepStrictEqual(after.totals, before.totals);
   assert.strictEqual((await api('GET', '/api/nutrition/foods')).body.foods.length, 13, 'no second seeding');
   assert.strictEqual((await api('GET', '/api/nutrition/weights')).body.stats.today, 79.9);
+});
+
+test('a weigh-in keeps its hundredths, as a scale shows them', async () => {
+  const r = await api('POST', '/api/nutrition/weights', { date: '2026-12-15', kg: 77.65 });
+  assert.strictEqual(r.body.weight.kg, 77.65);
+  const back = await api('GET', '/api/nutrition/weights?from=2026-12-15&to=2026-12-15');
+  assert.strictEqual(back.body.weights[0].kg, 77.65);
 });

@@ -71,7 +71,8 @@ test('tools for removed pages are not offered; the ones still in the app are', a
     'list_documents', 'read_document', 'write_document', 'update_document', 'day_summary', 'set_day',
     'get_settings', 'update_settings', 'recent_activity', 'list_events', 'play_music',
     'gym_summary', 'list_workouts', 'exercise_progress', 'log_workout',
-    'list_checklist', 'add_checklist_item', 'update_checklist_item', 'tick_checklist_item', 'checklist_history']) {
+    'list_checklist', 'add_checklist_item', 'update_checklist_item', 'tick_checklist_item', 'checklist_history',
+    'log_weight', 'weight_history']) {
     assert.ok(names.includes(kept), kept + ' is still offered');
   }
 });
@@ -259,4 +260,13 @@ test('a date that does not exist is refused', async () => {
   const r = await call('tick_checklist_item', { id, date: '2026-02-30' });
   assert.ok(r.error);
   assert.match(r.text, /2026-02-30 is not a real day/);
+});
+
+test('weight is offered under plain names, and keeps its hundredths', async () => {
+  const r = await call('log_weight', { kg: 77.15, date: '2026-12-11' });
+  assert.ok(!r.error, r.text);
+  assert.match(r.text, /^Logged 77\.15 kg for 2026-12-11/);
+  const h = await call('weight_history', { days: 30 });
+  assert.ok(!h.error, h.text);
+  assert.match(h.text, /77\.15/);
 });

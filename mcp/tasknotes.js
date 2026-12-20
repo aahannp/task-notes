@@ -2586,6 +2586,10 @@ const TOOLS = [
     },
   },
 ];
+// Weight outlived the Nutrition page, so its two tools are offered again under
+// the names a person would use; the nutrition_ ones still answer if called.
+[['nutrition_log_weight', 'log_weight'], ['nutrition_get_weight_history', 'weight_history']]
+  .forEach(([from, to]) => TOOLS.push(Object.assign({}, TOOLS.find((t) => t.name === from), { name: to })));
 
 // --------------------------------------------------------------- JSON-RPC
 
