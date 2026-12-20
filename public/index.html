@@ -5860,6 +5860,7 @@
 </div>
 
 <script src="/nutrition-core.js"></script>
+<script src="/checklist-core.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 
@@ -10543,63 +10544,20 @@ function renderInboxPage() {
 // unscheduled to be reminders, so they live here, and the only question asked
 // at the point of adding is which of the two it is.
 //
-// Completion is recorded per DAY rather than as a boolean, which is what makes
-// a repeating item possible at all: the item is one record, and ticking it on
-// Tuesday says nothing about Wednesday.
+// The rules (what is due when, skip days, history, streaks) live in
+// checklist-core.js, shared with the MCP so the two cannot disagree.
 // =====================================================================
 let checklist = [];
-const CK_MODES = { daily: 'Every day', weekdays: 'Working days', weekends: 'Days off', custom: 'Custom' };
-const CK_DAY_NAMES = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const CK_DAY_FULL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const { MODES: CK_MODES, DAY_NAMES: CK_DAY_NAMES, DAY_FULL: CK_DAY_FULL } = Checklist;
 // The draft state of the add row: what the NEXT item will be, not any item.
 let ckDraft = { repeat: false, mode: 'daily', days: [1, 2, 3, 4, 5] };
 
-function normChecklist(c) {
-  const r = c && c.repeat;
-  return {
-    id: c.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
-    text: String((c && c.text) || ''),
-    repeat: r ? {
-      mode: CK_MODES[r.mode] ? r.mode : 'daily',
-      days: Array.isArray(r.days) ? r.days.filter((d) => d >= 0 && d <= 6) : [1, 2, 3, 4, 5],
-    } : null,
-    createdAt: (c && c.createdAt) || Date.now(),
-    // { 'YYYY-MM-DD': timestamp } — one entry per day it was ticked.
-    done: (c && c.done && typeof c.done === 'object' && !Array.isArray(c.done)) ? c.done : {},
-  };
-}
+// Declarations rather than aliases, so they stay hoisted like the originals.
+function normChecklist(c) { return Checklist.norm(c); }
+function ckIsDone(item, day) { return Checklist.isDone(item, day); }
+function ckOnDay(item, day) { return Checklist.onDay(item, day); }
+function ckRepeatLabel(item) { return Checklist.repeatLabel(item); }
 function saveChecklist() { saveStore('checklist', checklist); }
-
-function ckIsDone(item, day) { return !!(item.done && item.done[day]); }
-function ckDoneDays(item) { return Object.keys(item.done || {}); }
-
-// Does this item belong on the given day?
-function ckOnDay(item, day) {
-  // Nothing appears before it existed — otherwise adding a daily ritual would
-  // retroactively fill every past day with something you never failed to do.
-  if (iso(new Date(item.createdAt)) > day) return false;
-  if (!item.repeat) {
-    // A one-off stays put until it is cleared, then shows struck through for
-    // the rest of that day and is gone tomorrow.
-    const days = ckDoneDays(item);
-    return days.length === 0 || days.includes(day);
-  }
-  if (ckIsDone(item, day)) return true;           // always show what you did
-  const dow = new Date(day + 'T12:00:00').getDay();
-  const r = item.repeat;
-  if (r.mode === 'daily') return true;
-  if (r.mode === 'weekdays') return dow >= 1 && dow <= 5;
-  if (r.mode === 'weekends') return dow === 0 || dow === 6;
-  return (r.days || []).includes(dow);
-}
-function ckRepeatLabel(item) {
-  const r = item.repeat;
-  if (!r) return '';
-  if (r.mode !== 'custom') return CK_MODES[r.mode];
-  const d = (r.days || []).slice().sort();
-  if (!d.length) return 'Never';
-  return d.map((n) => CK_DAY_FULL[n]).join(' · ');
-}
 
 function renderChecklist() {
   const wrap = $('#checklist');

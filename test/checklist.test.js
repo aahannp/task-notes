@@ -1,21 +1,14 @@
-// The checklist's scheduling rules, lifted out of the page and exercised
-// directly. Which item belongs on which day is the whole feature; the DOM
-// around it is not what breaks.
+// The checklist's scheduling rules, exercised directly from the one file the
+// page and the MCP both load. Which item belongs on which day is the whole
+// feature; the DOM around it is not what breaks.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-// Pull the real functions out of index.html rather than restating them here,
-// so this cannot drift into testing a copy that agrees with itself.
+const C = require('../public/checklist-core.js');
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-function lift(...names) {
-  const src = html.slice(html.indexOf('// CHECKLIST — the day'), html.indexOf('function renderChecklist'));
-  const iso = "function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}";
-  return new Function(iso + src + '\nreturn {' + names.join(',') + '};')();
-}
-const { normChecklist, ckOnDay, ckIsDone, ckRepeatLabel } =
-  lift('normChecklist', 'ckOnDay', 'ckIsDone', 'ckRepeatLabel');
+const { norm: normChecklist, onDay: ckOnDay, isDone: ckIsDone, repeatLabel: ckRepeatLabel } = C;
 
 const mk = (o) => normChecklist(Object.assign({ text: 'x', createdAt: Date.parse('2026-09-01T09:00:00') }, o));
 // 2026-09-21 is a Monday; 2026-09-26 a Saturday, 2026-09-27 a Sunday.
@@ -95,6 +88,86 @@ test('a malformed stored item is normalised rather than trusted', () => {
   assert.deepStrictEqual(c.repeat.days, [2]);
   assert.deepStrictEqual(c.done, {});
   assert.ok(c.id);
+});
+
+// ---- skip days that keep their history, the look-back, the streak --------
+const at = (day) => Date.parse(day + 'T09:00:00');
+const tick = (c, ...days) => { days.forEach((d) => { c.done[d] = at(d); }); return c; };
+
+test('a schedule change applies from that day on', () => {
+  const c = mk({ repeat: { mode: 'weekdays' } });
+  C.setRepeat(c, { mode: 'daily' }, '2026-09-28');
+  assert.ok(!C.isDue(c, SAT), 'last Saturday keeps the working-days schedule');
+  assert.ok(C.isDue(c, '2026-10-03'), 'next Saturday is due');
+});
+
+test('changing a schedule twice in one day keeps the older schedule once', () => {
+  const c = mk({ repeat: { mode: 'weekdays' } });
+  C.setRepeat(c, { mode: 'daily' }, '2026-09-28');
+  C.setRepeat(c, { mode: 'weekends' }, '2026-09-28');
+  assert.strictEqual(c.pastRepeats.length, 1);
+  assert.strictEqual(c.pastRepeats[0].mode, 'weekdays');
+  assert.strictEqual(c.repeat.mode, 'weekends');
+});
+
+test('an item created that day has no past to keep', () => {
+  const c = mk({ repeat: { mode: 'weekdays' }, createdAt: at('2026-09-28') });
+  C.setRepeat(c, { mode: 'daily' }, '2026-09-28');
+  assert.deepStrictEqual(c.pastRepeats, []);
+});
+
+test('history marks done, missed, open and off', () => {
+  const c = tick(mk({ repeat: { mode: 'weekdays' } }), MON);
+  assert.deepStrictEqual(C.history(c, '2026-09-23', 4), [
+    { day: '2026-09-20', state: 'off' },
+    { day: MON, state: 'done' },
+    { day: '2026-09-22', state: 'missed' },
+    { day: '2026-09-23', state: 'open' },
+  ]);
+});
+
+test('nothing in the look-back before the item existed', () => {
+  const c = mk({ repeat: { mode: 'daily' }, createdAt: at('2026-09-22') });
+  assert.deepStrictEqual(C.history(c, '2026-09-23', 4).map((h) => h.state), ['off', 'off', 'missed', 'open']);
+});
+
+test('streak counts due days in a row and passes over skip days', () => {
+  const c = tick(mk({ repeat: { mode: 'weekdays' } }), '2026-09-24', FRI, '2026-09-28');
+  assert.strictEqual(C.streak(c, '2026-09-28'), 3);
+  delete c.done['2026-09-28'];
+  assert.strictEqual(C.streak(c, '2026-09-28'), 2, 'today not ticked yet does not break it');
+});
+
+test('a miss ends the streak', () => {
+  const c = tick(mk({ repeat: { mode: 'daily' } }), SAT, '2026-09-28');
+  assert.strictEqual(C.streak(c, '2026-09-28'), 1);
+});
+
+test('streak stops where the item began', () => {
+  const c = tick(mk({ repeat: { mode: 'daily' }, createdAt: at(SAT) }), SAT, SUN, '2026-09-28');
+  assert.strictEqual(C.streak(c, '2026-09-28'), 3);
+});
+
+test('a custom schedule with no days is never due and never streaks', () => {
+  const c = mk({ repeat: { mode: 'custom', days: [] } });
+  for (const d of [MON, FRI, SAT, SUN]) assert.ok(!C.isDue(c, d), d);
+  assert.strictEqual(C.streak(c, '2026-09-28'), 0);
+});
+
+test('day arithmetic crosses month, year and leap day', () => {
+  assert.strictEqual(C.shiftDay('2026-12-31', 1), '2027-01-01');
+  assert.strictEqual(C.shiftDay('2028-02-28', 1), '2028-02-29');
+  assert.strictEqual(C.shiftDay('2026-03-01', -1), '2026-02-28');
+});
+
+test('junk in pastRepeats is dropped', () => {
+  const c = normChecklist({ text: 'x', pastRepeats: [{ mode: 'daily', until: 'nope' }, 5] });
+  assert.deepStrictEqual(c.pastRepeats, []);
+});
+
+test('the page loads the shared rules instead of keeping its own copy', () => {
+  assert.match(html, /<script src="\/checklist-core\.js"><\/script>/);
+  assert.ok(!/mode === 'weekdays'/.test(html), 'a second copy of the rules would drift');
 });
 
 // The rules above were all correct while the panel still showed yesterday's
