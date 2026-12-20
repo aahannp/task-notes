@@ -35,7 +35,7 @@
   function normRepeat(r) {
     return {
       mode: MODES[r.mode] ? r.mode : 'daily',
-      days: Array.isArray(r.days) ? r.days.filter((d) => d >= 0 && d <= 6) : [1, 2, 3, 4, 5],
+      days: Array.isArray(r.days) ? r.days.filter((d, i, a) => d >= 0 && d <= 6 && a.indexOf(d) === i) : [1, 2, 3, 4, 5],
     };
   }
 
@@ -103,10 +103,12 @@
   // before, so widening Gym from Mon/Wed/Fri to every day does not turn last
   // week's Tuesday into a miss. Changed twice in a day, the schedule in force
   // before today is already on record; an item made today has no past at all.
+  // A one-off was due on no day, so becoming a routine leaves its past empty.
   function setRepeat(item, repeat, today) {
     const recorded = (item.pastRepeats || []).some((p) => p.until === today);
-    if (item.repeat && dayOf(item.createdAt) < today && !recorded) {
-      item.pastRepeats = (item.pastRepeats || []).concat(Object.assign({}, item.repeat, { until: today }));
+    if (dayOf(item.createdAt) < today && !recorded) {
+      const was = item.repeat || { mode: 'custom', days: [] };
+      item.pastRepeats = (item.pastRepeats || []).concat(Object.assign({}, was, { until: today }));
     }
     item.repeat = normRepeat(repeat);
     return item;
