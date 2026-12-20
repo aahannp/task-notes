@@ -229,6 +229,43 @@ test('the Checklist page has a weight trend, kept by the server like before', ()
   for (const s of ['/api/nutrition/weights', 'Nutrition.weightChange(', "wtSend('POST'", "wtSend('DELETE'"]) assert.ok(w.includes(s), s);
 });
 
+// ---- the routine trend ------------------------------------------------------
+test('the rate counts due days ticked, and nothing else', () => {
+  // Working days, ticked Mon 21, Tue 22 and Sat 26 (a skip day: a bonus, not counted).
+  const c = tick(mk({ repeat: { mode: 'weekdays' } }), MON, '2026-09-22', SAT);
+  assert.deepStrictEqual(C.rate([c], MON, SUN), { due: 5, done: 2 });
+  // Before it existed nothing was due.
+  const late = mk({ repeat: { mode: 'daily' }, createdAt: at(FRI) });
+  assert.deepStrictEqual(C.rate([late], MON, SUN), { due: 3, done: 0 });
+  // A one-off is never due.
+  assert.deepStrictEqual(C.rate([mk({ repeat: null })], MON, SUN), { due: 0, done: 0 });
+});
+
+test('weeks start on Monday and are clipped to the range', () => {
+  const c = tick(mk({ repeat: { mode: 'daily' } }), MON, '2026-09-22', '2026-09-30');
+  const b = C.buckets([c], '2026-09-23', '2026-09-30', 'week');
+  assert.deepStrictEqual(b.map((x) => [x.start, x.end, x.due, x.done]), [
+    ['2026-09-21', '2026-09-27', 5, 0],     // Wed 23 – Sun 27 of the week of Mon 21
+    ['2026-09-28', '2026-09-30', 3, 1],
+  ]);
+});
+
+test('months run from the first, across a year end', () => {
+  const c = mk({ repeat: { mode: 'daily' } });
+  const b = C.buckets([c], '2026-11-30', '2027-01-02', 'month');
+  assert.deepStrictEqual(b.map((x) => [x.start, x.due]), [['2026-11-01', 1], ['2026-12-01', 31], ['2027-01-01', 2]]);
+});
+
+test('the page has a look-back range that drives its charts', () => {
+  const page = html.slice(html.indexOf('id="page-checklist"'), html.indexOf('<!-- ============ FOCUS WRAP-UP'));
+  for (const r of ['28', '84', '182', '365', 'all']) assert.match(page, new RegExp('data-ckrange="' + r + '"'));
+  const body = html.slice(html.indexOf('function renderChecklistPage'), html.indexOf('// end of the Checklist page'));
+  assert.ok(body.includes('Checklist.buckets('), 'the routine chart');
+  assert.ok(body.includes('Checklist.rate('), 'the per-routine hit rate');
+  const w = html.slice(html.indexOf('async function renderWeight'), html.indexOf('// end of Weight'));
+  assert.ok(w.includes('ckRangeFrom('), 'the weight chart follows the same range');
+});
+
 // ---- the page writes the checklist without wiping what Claude wrote ------
 // Claude writes checklist.json too, and the page may not have noticed yet: it
 // does not look while you type. This runs the page's real save path against a

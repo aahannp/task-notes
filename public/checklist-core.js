@@ -159,8 +159,40 @@
     return n;
   }
 
+  // ---- the trend: how many due days were done, over any stretch of time ----
+  // Only due days count. A skip day is not held against you, and a tick on one
+  // is a bonus that does not lift the rate (it does count toward a streak).
+  function rate(items, from, to) {
+    let due = 0, done = 0;
+    for (let d = from; d <= to; d = shiftDay(d, 1)) {
+      for (const c of items) {
+        if (!isDue(c, d)) continue;
+        due++;
+        if (isDone(c, d)) done++;
+      }
+    }
+    return { due, done };
+  }
+  // The same, cut into weeks (Monday first, like the rest of the app) or
+  // calendar months; the first and last are clipped to the range.
+  function buckets(items, from, to, unit) {
+    const startOf = unit === 'month'
+      ? (d) => d.slice(0, 8) + '01'
+      : (d) => shiftDay(d, -((new Date(d + 'T12:00:00').getDay() + 6) % 7));
+    const next = unit === 'month'
+      ? (d) => { const [y, m] = d.split('-').map(Number); return iso(new Date(y, m, 1, 12)); }
+      : (d) => shiftDay(d, 7);
+    const out = [];
+    for (let s = startOf(from); s <= to; s = next(s)) {
+      const last = shiftDay(next(s), -1);
+      const end = last > to ? to : last;
+      out.push(Object.assign({ start: s, end }, rate(items, s < from ? from : s, end)));
+    }
+    return out;
+  }
+
   return {
-    MODES, DAY_NAMES, DAY_FULL,
+    MODES, DAY_NAMES, DAY_FULL, rate, buckets,
     dayOf, shiftDay, norm, isDone, daysOf, repeatFor, scheduleOn, isDue, onDay, repeatLabel, setRepeat, history, streak,
   };
 });
