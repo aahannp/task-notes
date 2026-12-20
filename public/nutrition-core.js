@@ -372,6 +372,13 @@
     return [...m.keys()].filter((d) => d >= from && d <= to).sort()
       .map((d) => ({ date: d, kg: m.get(d), avg7: avgWindow(m, d, 7) }));
   }
+  // How far the 7-day average has moved over the last `days` (four weeks),
+  // measured from the first weigh-in inside them. One reading is no change.
+  function weightChange(weights, today, days = 28) {
+    const t = weightTrend(weights, shiftDay(today, 1 - days), today);
+    if (t.length < 2) return null;
+    return { since: t[0].date, kg: r1(t[t.length - 1].avg7 - t[0].avg7) };
+  }
 
   // ------------------------------------------------------------- summary
   //
@@ -485,7 +492,7 @@
     normFood, checkFood, unitFor, servingsFor, macrosFor,
     makeEntry, customFood, requantify, live, totals, byMeal, copyEntries, lastMealBefore,
     normSettings, targetsFor, withTargets, remaining,
-    normWeight, weightByDay, weightStats, weightTrend,
+    normWeight, weightByDay, weightStats, weightTrend, weightChange,
     summary, searchFoods, resolveFood, quickPicks,
   };
 });

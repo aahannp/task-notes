@@ -340,3 +340,16 @@ test('the starter foods are all valid, and only Amul claims to be exact', () => 
   assert.deepStrictEqual([amul.servingSize, amul.calories, amul.protein, amul.carbs, amul.fat, amul.estimate], [200, 138, 20, 19, 1.5, false]);
   assert.ok(LIB.filter((f) => f.estimate).length >= 9);
 });
+
+test('the change is the 7-day average now against where the last four weeks began', () => {
+  const ws = [['2026-11-27', 79.15], ['2026-11-30', 79.15], ['2026-12-13', 77.65], ['2026-12-17', 79.25], ['2026-12-20', 77]]
+    .map(([date, kg], i) => ({ id: 'w' + i, date, kg, updatedAt: i }));
+  assert.deepStrictEqual(N.weightChange(ws, '2026-12-20'), { since: '2026-11-27', kg: -1.1 });
+  // A weigh-in older than four weeks is not the start.
+  assert.strictEqual(N.weightChange(ws, '2026-12-26').since, '2026-11-30');
+});
+
+test('one weigh-in is not a change', () => {
+  assert.strictEqual(N.weightChange([{ id: 'a', date: '2026-12-20', kg: 77 }], '2026-12-20'), null);
+  assert.strictEqual(N.weightChange([], '2026-12-20'), null);
+});

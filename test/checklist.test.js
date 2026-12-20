@@ -220,6 +220,15 @@ test('the page draws from the shared rules and saves through the safe path', () 
   assert.match(mutate, /ckRefresh\(\)/, 'a change anywhere repaints the page too');
 });
 
+test('the Checklist page has a weight trend, kept by the server like before', () => {
+  const page = html.slice(html.indexOf('id="page-checklist"'), html.indexOf('<!-- ============ FOCUS WRAP-UP'));
+  assert.match(page, /id="wtCard"/);
+  assert.match(page, /type="date"/, 'any day can be logged, not only today');
+  assert.match(html, /if \(name === 'checklist'\) renderWeight\(\)/);
+  const w = html.slice(html.indexOf('async function renderWeight'), html.indexOf('// end of Weight'));
+  for (const s of ['/api/nutrition/weights', 'Nutrition.weightChange(', "wtSend('POST'", "wtSend('DELETE'"]) assert.ok(w.includes(s), s);
+});
+
 // ---- the page writes the checklist without wiping what Claude wrote ------
 // Claude writes checklist.json too, and the page may not have noticed yet: it
 // does not look while you type. This runs the page's real save path against a

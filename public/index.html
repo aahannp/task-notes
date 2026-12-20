@@ -1768,6 +1768,35 @@
   .ck-more { font-family: var(--ui); font-size: 11.5px; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 2px 4px; }
   .ck-more:hover { color: var(--text); }
 
+  /* ---- Weight, on the Checklist page: dots are weigh-ins, the line is the
+     7-day average — the trend, since a single day moves with water and food. */
+  .wt { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); padding: 14px 16px; margin: 4px 0 18px; }
+  .wt-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .wt-title { font-size: 13px; font-weight: 650; letter-spacing: .3px; color: var(--muted); }
+  .wt-log { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .wt-log input { height: 34px; font-family: var(--ui); }
+  .wt-log #wtKg { width: 84px; }
+  .wt-log .addbtn { height: 34px; }
+  .wt-sum { font-size: 13.5px; margin: 10px 0 6px; font-variant-numeric: tabular-nums; }
+  .wt-sum b { font-size: 20px; font-weight: 700; margin-right: 4px; }
+  .wt-sum span { color: var(--muted); }
+  #wtChart svg { display: block; width: 100%; height: auto; color: var(--text); }
+  .wt-grid { stroke: var(--line); stroke-width: 1; }
+  .wt-axis { fill: var(--muted); font-size: 10.5px; font-family: var(--ui); }
+  .wt-avg { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .wt-dot { fill: var(--muted); stroke: var(--panel); stroke-width: 2; }
+  .wt-hit:hover .wt-dot { fill: var(--text); }
+  .wt-legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .wt-legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+  .wt-legend .k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .wt-legend .k-avg { width: 16px; height: 2px; border-radius: 2px; background: var(--accent); }
+  .wt-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .wt-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 4px 3px 10px;
+    border: 1px solid var(--line); border-radius: 99px; font-variant-numeric: tabular-nums; }
+  .wt-item span { color: var(--muted); }
+  .wt-item button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 13px; line-height: 1; }
+  .wt-item button:hover { color: var(--c-ff8f8f); }
+
   /* ---- Checklist page: a routine per row — its days, two weeks, its streak ---- */
   .ckp-add { margin: 4px 0 14px; }
   .ckp-row { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: var(--r-sm); }
@@ -5825,6 +5854,19 @@
     <div class="page-head">
       <div><h2>Checklist</h2><p class="page-sub">Your routines, the days they're on, and how they've gone.</p></div>
     </div>
+    <div class="wt" id="wtCard">
+      <div class="wt-head">
+        <span class="wt-title">Weight</span>
+        <div class="wt-log">
+          <input id="wtKg" type="number" step="0.05" min="20" max="400" inputmode="decimal" placeholder="kg" aria-label="Weight in kilograms" />
+          <input id="wtDate" type="date" aria-label="Day of the weigh-in" />
+          <button class="addbtn" id="wtLogBtn" type="button" title="Log it. Logging a day again corrects that day">Log</button>
+        </div>
+      </div>
+      <div class="wt-sum" id="wtSum"></div>
+      <div id="wtChart"></div>
+      <div class="wt-list" id="wtList"></div>
+    </div>
     <div class="ck-add ckp-add">
       <input id="ckpNew" class="ck-new" placeholder="Add a routine…" autocomplete="off" aria-label="Add a routine" />
       <button class="addbtn" id="ckpAdd" title="Add a routine, on every day until you switch days off"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
@@ -7916,6 +7958,7 @@ async function openPage(name) {
   if (name === 'nutrition') await renderNutritionPage();
   if (name === 'gym') await renderGymPage(switching);
   if (name === 'checklist') renderChecklistPage();
+  if (name === 'checklist') renderWeight();
 }
 // Back to the board. The tabs stay open — that is the point of a tab — so
 // coming back to a page puts you where you left it.
@@ -10767,6 +10810,13 @@ function ckInit() {
   $('#ckAdd').onclick = ckAddItem;
   $('#ckMore').onclick = () => openPage('checklist');
   $('#ckpAdd').onclick = ckpAdd;
+  $('#wtLogBtn').onclick = wtLog;
+  ['#wtKg', '#wtDate'].forEach((q) => {
+    $(q).onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); wtLog(); }
+      e.stopPropagation();        // page shortcuts
+    };
+  });
   $('#ckpNew').onkeydown = (e) => {
     if (e.key === 'Enter') { e.preventDefault(); ckpAdd(); }
     e.stopPropagation();          // page shortcuts
@@ -10867,6 +10917,95 @@ function ckpAdd() {
   ckMutate((list) => { list.push(normChecklist({ text, repeat: { mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6] } })); });
 }
 // end of the Checklist page
+
+// =====================================================================
+// WEIGHT — on the Checklist page. One reading a day (logging a day again
+// corrects it); the 7-day average is the trend. Kept by the server's weight
+// routes, the same ones Claude's log_weight uses.
+// =====================================================================
+const wtKg = (kg) => (Math.round(kg * 100) % 10 ? kg.toFixed(2) : kg.toFixed(1));
+
+async function renderWeight() {
+  if (!$('#wtCard')) return;
+  const today = iso(new Date());
+  $('#wtDate').max = today;
+  if (!$('#wtDate').value) $('#wtDate').value = today;
+  let r;
+  try { r = await (await fetch('/api/nutrition/weights?from=' + Nutrition.shiftDay(today, -89) + '&to=' + today)).json(); } catch { return; }
+  const s = r.stats || {}, ch = Nutrition.weightChange(r.weights || [], today);
+  if (!s.latest) {
+    $('#wtSum').innerHTML = '<span>No weigh-ins yet. Log one above; the trend starts with the first.</span>';
+    $('#wtChart').innerHTML = ''; $('#wtList').innerHTML = '';
+    return;
+  }
+  const sign = (n) => (n > 0 ? '+' : n < 0 ? '\u2212' : '\u00b1') + Math.abs(n).toFixed(1);
+  $('#wtSum').innerHTML = '<b>' + wtKg(s.latest.kg) + ' kg</b>'
+    + '<span>' + (s.latest.date === today ? 'today' : ckDayName(s.latest.date)) + '</span>'
+    + (s.avg7 != null ? '<span> \u00b7 7-day average </span>' + s.avg7.toFixed(1) + ' kg' : '')
+    + (ch ? '<span> \u00b7 </span>' + sign(ch.kg) + ' kg<span> since ' + ckDayName(ch.since) + '</span>' : '');
+  $('#wtChart').innerHTML = wtChart(r.trend || [], today, $('#wtChart').clientWidth);
+  $('#wtList').innerHTML = (r.weights || []).slice(0, 10).map((w) => '<span class="wt-item">' + wtKg(w.kg)
+    + ' <span>' + ckDayName(w.date) + '</span><button type="button" data-wtdel="' + w.id + '" title="Delete"'
+    + ' aria-label="Delete ' + wtKg(w.kg) + ' kg on ' + ckDayName(w.date) + '">\u00d7</button></span>').join('');
+  $('#wtList').querySelectorAll('[data-wtdel]').forEach((b) => { b.onclick = () => wtSend('DELETE', '?id=' + encodeURIComponent(b.dataset.wtdel)); });
+}
+
+// Every weigh-in as a dot and the 7-day average as a line, from the first
+// reading in the last 90 days to today. One y-axis, a recessive grid, and the
+// exact numbers on hover. Drawn at the card's own width, so a dot stays round.
+function wtChart(t, today, width) {
+  if (!t.length) return '';
+  const W = Math.max(320, Math.round(width) || 600), H = 170, L = 34, R = 8, T = 10, B = 22;
+  const first = t[0].date;
+  const span = Math.max(1, Math.round((new Date(today + 'T12:00:00') - new Date(first + 'T12:00:00')) / 864e5));
+  const vals = t.flatMap((p) => [p.kg, p.avg7]).filter((v) => v != null);
+  const lo = Math.floor((Math.min(...vals) - 0.2) * 2) / 2, hi = Math.ceil((Math.max(...vals) + 0.2) * 2) / 2;
+  const x = (d) => L + (W - L - R) * Math.round((new Date(d + 'T12:00:00') - new Date(first + 'T12:00:00')) / 864e5) / span;
+  const y = (v) => T + (H - T - B) * (hi - v) / (hi - lo || 1);
+  const step = (hi - lo) > 3 ? 1 : 0.5;
+  let grid = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    grid += '<line class="wt-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>'
+      + '<text class="wt-axis" x="' + (L - 6) + '" y="' + (y(v) + 3.5) + '" text-anchor="end">' + v.toFixed(v % 1 ? 1 : 0) + '</text>';
+  }
+  const short = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const avg = t.filter((p) => p.avg7 != null).map((p) => x(p.date).toFixed(1) + ',' + y(p.avg7).toFixed(1)).join(' ');
+  const dots = t.map((p) => '<g class="wt-hit"><title>' + ckDayName(p.date) + ': ' + wtKg(p.kg) + ' kg'
+    + (p.avg7 != null ? ' \u00b7 7-day average ' + p.avg7.toFixed(1) + ' kg' : '') + '</title>'
+    + '<circle cx="' + x(p.date) + '" cy="' + y(p.kg) + '" r="10" fill="transparent"/>'
+    + '<circle class="wt-dot" cx="' + x(p.date) + '" cy="' + y(p.kg) + '" r="4"/></g>').join('');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Weight from '
+    + short(first) + ' to ' + short(today) + '. The readings are listed below.">' + grid
+    + '<polyline class="wt-avg" points="' + avg + '"/>' + dots
+    + '<text class="wt-axis" x="' + L + '" y="' + (H - 6) + '">' + short(first) + '</text>'
+    + '<text class="wt-axis" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + short(today) + '</text></svg>'
+    + '<div class="wt-legend"><span><i class="k-dot"></i>Weigh-in</span><span><i class="k-avg"></i>7-day average</span></div>';
+}
+
+async function wtSend(method, query, body) {
+  try {
+    const res = await fetch('/api/nutrition/weights' + query, {
+      method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'HTTP ' + res.status);
+    const j = await res.json();
+    if (method === 'POST') flash(j.updated ? 'Corrected' : 'Logged');
+  } catch (e) { flash('Could not save the weigh-in: ' + e.message); return false; }
+  // This page made the change: take the new revision as known, so the poll
+  // does not report it as coming from elsewhere.
+  try { knownRev.stores['nutrition-weights'] = (await (await fetch('/api/rev?date=' + knownRev.date)).json()).stores['nutrition-weights']; } catch {}
+  renderWeight();
+  return true;
+}
+async function wtLog() {
+  const kg = parseFloat($('#wtKg').value);
+  const date = $('#wtDate').value || iso(new Date());
+  if (!(kg >= 20 && kg <= 400)) return flash('Weight is in kilograms, between 20 and 400');
+  if (date > iso(new Date())) return flash("Can't log a day that hasn't happened yet");
+  // Back to today after a missed day, so the next weigh-in does not land on it.
+  if (await wtSend('POST', '', { date, kg })) { $('#wtKg').value = ''; $('#wtDate').value = iso(new Date()); }
+}
+// end of Weight
 
 // =====================================================================
 // TODAY EXTRAS — Continue, day suggestions, resurfacing, inbox nudge.

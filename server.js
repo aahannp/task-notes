@@ -951,7 +951,8 @@ function checkTarget(k, v) {
 function checkKg(v) {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 20 || n > 400) throw new Error('weight must be in kilograms, between 20 and 400');
-  return Math.round(n * 10) / 10;
+  // To the hundredth: scales read 77.65, and rounding that to 77.7 loses it.
+  return Math.round(n * 100) / 100;
 }
 const FOOD_FIELDS = ['name', 'brand', 'servingSize', 'servingUnit', 'calories', 'protein', 'carbs', 'fat', 'notes', 'estimate', 'archived'];
 
